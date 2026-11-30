@@ -1,8 +1,7 @@
-# Hanya untuk smoke test di host lokal. Dokploy menggunakan compose.yaml saja.
 services:
   api:
     environment:
       COOKIE_SECURE: "false"
-  web:
+      FRONTEND_ORIGIN: http://localhost:18088
     ports:
-      - "127.0.0.1:18088:8080"
+      - "127.0.0.1:18089:8080"

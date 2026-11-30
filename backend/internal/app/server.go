@@ -9,7 +9,6 @@ import (
 	"log"
 	"net/http"
 	"net/mail"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -18,12 +17,13 @@ import (
 )
 
 type Server struct {
-	db           *sql.DB
-	cookieSecure bool
-	now          func() time.Time
-	mu           sync.Mutex
-	fails        map[string]failure // login failures keyed by "ip:..." and "email:..."
-	hashSem      chan struct{}      // bounds concurrent 64MB argon2 runs
+	db             *sql.DB
+	cookieSecure   bool
+	frontendOrigin string
+	now            func() time.Time
+	mu             sync.Mutex
+	fails          map[string]failure // login failures keyed by "ip:..." and "email:..."
+	hashSem        chan struct{}      // bounds concurrent 64MB argon2 runs
 }
 
 func NewServer(db *sql.DB, cookieSecure bool) *Server {
@@ -35,14 +35,10 @@ func (s *Server) Handler() http.Handler { return s }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if !s.handleOrigin(w, r) {
+		return
+	}
 	if r.Method == http.MethodPost {
-		if origin := r.Header.Get("Origin"); origin != "" {
-			u, err := url.Parse(origin)
-			if err != nil || u.Host != r.Host || (u.Scheme != "http" && u.Scheme != "https") {
-				writeJSON(w, http.StatusForbidden, map[string]string{"error": "Asal permintaan tidak sesuai."})
-				return
-			}
-		}
 		if r.URL.Path != "/api/students/import" && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 			writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "Kirim data JSON."})
 			return

@@ -49,6 +49,9 @@ func main() {
 			addr = "127.0.0.1:8080"
 		}
 		handler := app.NewServer(db, os.Getenv("COOKIE_SECURE") != "false")
+		if err := handler.SetFrontendOrigin(os.Getenv("FRONTEND_ORIGIN")); err != nil {
+			log.Fatal(err)
+		}
 		server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 25 * time.Second, IdleTimeout: 60 * time.Second}
 		log.Printf("Hadir API listening on %s", addr)
 		sig, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
