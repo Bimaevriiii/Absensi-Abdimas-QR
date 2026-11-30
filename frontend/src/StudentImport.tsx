@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Download, Upload, X } from 'lucide-react';
-import { apiJSON, useDialog } from './api';
+import { apiFetch, apiJSON, useDialog } from './api';
 
 const importPath = '/api/students/import';
 const xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -108,9 +108,32 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
 
 export default function StudentImport({ disabled, onImported }: { disabled: boolean; onImported: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [error, setError] = useState('');
+
+  async function downloadTemplate() {
+    setDownloading(true);
+    setError('');
+    try {
+      const response = await apiFetch(importPath + '/template');
+      if (!response.ok) throw Error('Contoh Excel gagal diunduh. Periksa sesi dan coba lagi.');
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'contoh-impor-murid.xlsx';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Contoh Excel gagal diunduh.');
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return <div className="student-import">
-    <a className="btn secondary" href={importPath + '/template'} download="contoh-impor-murid.xlsx"><Download size={16}/>Unduh contoh Excel</a>
+    <button className="btn secondary" type="button" onClick={() => void downloadTemplate()} disabled={downloading}><Download size={16}/>{downloading ? 'Mengunduh…' : 'Unduh contoh Excel'}</button>
     <button className="btn secondary" type="button" onClick={() => setOpen(true)} disabled={disabled}><Upload size={16}/>Impor Excel</button>
+    {error && <p className="account-error" role="alert">{error}</p>}
     {open && <ImportDialog onClose={() => setOpen(false)} onImported={onImported}/>}
   </div>;
 }

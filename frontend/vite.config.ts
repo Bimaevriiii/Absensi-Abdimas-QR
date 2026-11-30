@@ -1,16 +1,34 @@
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const apiTarget = env.API_PROXY_TARGET || 'http://127.0.0.1:8080';
+  const api = new URL(env.API_ORIGIN || 'http://localhost:18089');
+  if (!['http:', 'https:'].includes(api.protocol) || api.username || api.password || api.pathname !== '/' || api.search || api.hash) {
+    throw Error('API_ORIGIN must be an http(s) origin.');
+  }
+  const runtimeConfig: Plugin = {
+    name: 'hadir-runtime-config',
+    configureServer(server) {
+      server.middlewares.use('/runtime-config.js', (_request, response) => {
+        response.setHeader('Content-Type', 'application/javascript');
+        response.setHeader('Cache-Control', 'no-store');
+        response.end('window.HADIR_CONFIG = ' + JSON.stringify({ apiOrigin: api.origin }) + ';');
+      });
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use('/runtime-config.js', (_request, response) => {
+        response.setHeader('Content-Type', 'application/javascript');
+        response.setHeader('Cache-Control', 'no-store');
+        response.end('window.HADIR_CONFIG = ' + JSON.stringify({ apiOrigin: api.origin }) + ';');
+      });
+    },
+  };
   return {
-    plugins: [react()],
+    plugins: [react(), runtimeConfig],
     server: {
-      // Optional dev HTTPS (phones only allow the camera on https): set HTTPS_CERT and HTTPS_KEY file paths.
       https: env.HTTPS_CERT && env.HTTPS_KEY ? { cert: readFileSync(env.HTTPS_CERT), key: readFileSync(env.HTTPS_KEY) } : undefined,
-      proxy: { '/api': { target: apiTarget, changeOrigin: false } },
     },
   };
 });

@@ -35,7 +35,7 @@ export default function AuthGate() {
     setError('');
     try {
       const body = await apiJSON('/api/auth/login', {
-        method: 'POST', credentials: 'same-origin',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       }, 'Gagal masuk.');
@@ -52,7 +52,7 @@ export default function AuthGate() {
     setBusy(true);
     try {
       await apiJSON('/api/auth/logout', {
-        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 'Gagal keluar. Coba lagi.');
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, 'Gagal keluar. Coba lagi.');
       setUser(null);
       setError('');
     } catch (cause) {

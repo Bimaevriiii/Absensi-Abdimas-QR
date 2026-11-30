@@ -1,9 +1,13 @@
 import { useEffect, useRef, type FormEvent } from 'react';
 
+declare global {
+  interface Window { HADIR_CONFIG: { apiOrigin: string } }
+}
+
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(input, { credentials: 'same-origin', cache: 'no-store', ...init });
+    response = await fetch(new URL(input, window.HADIR_CONFIG.apiOrigin), { cache: 'no-store', ...init, credentials: 'include' });
   } catch (cause) {
     if (cause instanceof TypeError) throw Error('Tidak dapat terhubung ke server. Pastikan perangkat online.');
     throw cause;
