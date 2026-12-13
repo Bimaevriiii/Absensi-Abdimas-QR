@@ -139,13 +139,13 @@ export default function ScanStation({ onRecorded }: { onRecorded: () => void }) 
             </div>
           )}
           {camera && <div className="camera-guide" />}
-          <div className="station-modes" role="group" aria-label="Mode absensi">
+          <div className="station-controls"><div className="station-modes" role="group" aria-label="Mode absensi">
             <button className={mode === 'masuk' ? 'active' : ''} aria-pressed={mode === 'masuk'} onClick={() => setMode('masuk')}><LogIn size={18} />Masuk</button>
             <button className={mode === 'pulang' ? 'active' : ''} aria-pressed={mode === 'pulang'} onClick={() => setMode('pulang')}><LogOut size={18} />Pulang</button>
           </div>
           <button className="station-full" onClick={() => toggleFull(!full)} aria-label={full ? 'Keluar dari tampilan penuh' : 'Tampilkan penuh'}>
             {full ? <><Minimize2 size={17} />Keluar</> : <><Maximize2 size={17} />Tampilkan penuh</>}
-          </button>
+          </button></div>
           {flash && (
             <div className={'station-flash ' + (flash.ok ? 'ok' : flash.info ? 'info' : 'bad')} role="status">
               {flash.ok ? <CheckCircle2 size={26} /> : flash.info ? <Info size={26} /> : <XCircle size={26} />}

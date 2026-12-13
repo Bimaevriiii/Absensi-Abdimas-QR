@@ -3,6 +3,7 @@ import { Check, KeyRound, Plus, ShieldCheck, X } from 'lucide-react';
 import PasswordInput from './PasswordInput';
 import { apiJSON, idValidity, useDialog } from './api';
 import { roleLabel } from './attendance';
+import Pagination, { usePagination } from './Pagination';
 
 type ManagedUser = { id: string; username: string; name: string; role: string; active: boolean };
 
@@ -13,6 +14,7 @@ export default function UserManagement({ currentUserId }: { currentUserId: strin
   const [message, setMessage] = useState('');
   const [resetUser, setResetUser] = useState<ManagedUser | null>(null);
 
+  const paging = usePagination(users);
   const dialog = useDialog<HTMLFormElement>(Boolean(resetUser), () => setResetUser(null));
 
   const load = useCallback(async () => {
@@ -75,7 +77,7 @@ export default function UserManagement({ currentUserId }: { currentUserId: strin
     {error && <p className="account-error" role="alert">{error}</p>}
     {message && <p className="account-success" role="status">{message}</p>}
     <div className="table-scroll"><table><thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Status</th><th>Tindakan</th></tr></thead><tbody>
-      {users.map(user => <tr key={user.id}>
+      {paging.items.map(user => <tr key={user.id}>
         <td><strong>{user.name}</strong></td><td>{user.username}</td><td>{user.active && user.id !== currentUserId ? <select aria-label={'Peran '+user.name} value={user.role} disabled={busy} onChange={event => void action({ action: 'setRole', id: user.id, role: event.target.value })}><option value="petugas">Operator</option><option value="operator">Admin</option><option value="pengelola">Super Admin</option></select> : roleLabel(user.role)}</td>
         <td><span className={'badge '+(user.active?'':'neutral')}>{user.active?'Aktif':'Nonaktif'}</span></td>
         <td><div className="account-actions">
@@ -85,6 +87,7 @@ export default function UserManagement({ currentUserId }: { currentUserId: strin
         </div></td>
       </tr>)}
     </tbody></table></div>
+    <Pagination total={users.length} page={paging.page} onChange={paging.setPage} label="Halaman akun pengguna"/>
     <form className="account-form" onSubmit={create} {...idValidity}>
       <h3>Tambah akun</h3>
       <div className="account-fields">

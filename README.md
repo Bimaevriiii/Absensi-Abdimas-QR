@@ -53,6 +53,17 @@ Pada Kartu QR, atur filter peserta, kelas/bagian, paralel atau kategori staf, la
 
 Pengaturan menyediakan jadwal Senin–Minggu untuk murid, guru, dan staf. Super Admin memilih hari aktif/libur serta jam masuk dan pulang. Tabel Guru & Staf menyediakan kategori Guru dan Staf nonpengajar.
 
-Pada Rekap absensi, bagian **Rekap per kelas** menampilkan matriks tanggal, status, dan total per murid. Pilih kelas, paralel, dan periode maksimal 366 hari, lalu **Unduh Excel kelas**. Daftar harian dan ekspor CSV juga tersedia.
+Rekap absensi memakai satu tabel. Pilih Murid beserta kelas/paralel atau Guru & Staf beserta kategori/bagian, lalu periode maksimal 366 hari. **Excel rekap** dan **CSV detail** mengunduh seluruh peserta sesuai filter. Tabel menampilkan 20 peserta per halaman.
 
 Deploy backend revisi sebelum frontend. Pertahankan `API_ORIGIN` resource FE menuju API staging dan `FRONTEND_ORIGIN` API menuju domain FE staging. Compose Path staging adalah `compose.yaml`.
+
+
+## Pembaruan direktori dan jadwal
+
+Direktori Murid dan Guru & Staf menyediakan **Unduh contoh Excel**, **Impor Excel**, dan **Ekspor data**. Untuk pegawai, isi sheet `Guru & Staf` dengan kolom `NIP`, `NAMA`, `KATEGORI`, `BAGIAN`. Kategori berisi `guru` atau `staf`. Gunakan tipe Teks untuk nomor induk. Periksa file, perbaiki masalah yang ditampilkan, lalu simpan. Batas unggahan 1 MiB dan 5.000 baris. Impor ulang melewati identitas yang sudah terdaftar. Ekspor direktori mengikuti filter dan mencakup semua halaman.
+
+Catatan manual dan koreksi memakai pencarian peserta. Pilih kategori, lalu kelas untuk murid, kemudian cari nama, NISN, NIS Lokal, atau NIP. Untuk koreksi, pilih tanggal catatan. Super Admin memberi alasan setiap koreksi.
+
+Tabel direktori, rekap, dan akun memakai 20 baris per halaman. Kartu QR, hasil pencarian peserta, riwayat perubahan, dan daftar masalah impor juga memakai pagination. Unduh semua kartu PDF tetap mencakup seluruh hasil filter aktif.
+
+Pada Pengaturan, pilih hari Senin–Minggu untuk mengedit jam Murid, Guru, dan Staf. Perubahan pada beberapa hari disimpan bersama melalui **Simpan pengaturan**. Penanda pada hari membantu menemukan jam yang perlu diperbaiki.

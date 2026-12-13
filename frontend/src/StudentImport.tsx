@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { apiFetch, apiJSON, useDialog } from './api';
+import Pagination, { usePagination } from './Pagination';
 
-const importPath = '/api/students/import';
+type DirectoryKind = 'murid' | 'guru';
+const directoryPath = (kind: DirectoryKind) => kind === 'murid' ? '/api/students' : '/api/employees';
 const xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const maxUpload = 1024 * 1024;
 
@@ -11,17 +13,21 @@ type ImportResult = { new: number; added: number; skipped: Issue[]; errors: Issu
 type Mode = 'preview' | 'commit';
 
 function ImportIssues({ title, issues }: { title: string; issues: Issue[] }) {
+  const paging = usePagination(issues, JSON.stringify(issues));
   if (!issues.length) return null;
   return <section className="student-import-issues" aria-label={title}>
     <h3>{title} ({issues.length})</h3>
-    <ul>{issues.map(issue => <li key={issue.row + '-' + issue.column}>
+    <ul>{paging.items.map(issue => <li key={issue.row + '-' + issue.column}>
       <strong>Baris {issue.row} · {issue.column}</strong>
       <span>{issue.reason}</span>
     </li>)}</ul>
+    <Pagination total={issues.length} page={paging.page} onChange={paging.setPage} label={title}/>
   </section>;
 }
 
-function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported: () => Promise<void> }) {
+function ImportDialog({ kind, onClose, onImported }: { kind: DirectoryKind; onClose: () => void; onImported: () => Promise<void> }) {
+  const noun = kind === 'murid' ? 'murid' : 'guru/staf';
+  const importPath = directoryPath(kind) + '/import';
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState<Mode | null>(null);
@@ -72,9 +78,9 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
   }
 
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
-    <form className="modal student-import-form" ref={dialog} role="dialog" aria-modal="true" aria-label="Impor Excel murid" onSubmit={preview}>
+    <form className="modal student-import-form" ref={dialog} role="dialog" aria-modal="true" aria-label={'Impor Excel ' + noun} onSubmit={preview}>
       <div className="modal-head">
-        <div><h2>Impor Excel murid</h2><p>Isi sheet Murid pada contoh Excel. Gunakan format Teks untuk NIS Lokal, NISN, dan NIK.</p></div>
+        <div><h2>Impor Excel {noun}</h2><p>{kind === 'murid' ? 'Isi sheet Murid pada contoh Excel. Gunakan format Teks untuk NIS Lokal, NISN, dan NIK.' : 'Isi sheet Guru & Staf. Gunakan format Teks untuk NIP. Isi kategori guru atau staf.'}</p></div>
         <button type="button" className="icon-btn" aria-label="Tutup impor" onClick={close} disabled={!!busy}><X size={20}/></button>
       </div>
       <label>File Excel (.xlsx, maksimal 1 MiB)
@@ -88,7 +94,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
       {error && <p className="account-error" role="alert">{error}</p>}
       {result && <div className="student-import-result">
         <p role="status">
-          <strong>{completed ? result.added + ' murid ditambahkan' : result.new + ' murid baru'}</strong>
+          <strong>{completed ? result.added + ' ' + noun + ' ditambahkan' : result.new + ' ' + noun + ' baru'}</strong>
           <span>{result.skipped.length} baris dilewati</span>
         </p>
         <ImportIssues title="Perlu diperbaiki" issues={result.errors}/>
@@ -99,28 +105,28 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           ? <button type="button" className="btn" onClick={close} disabled={!!busy}>Selesai</button>
           : <>
             <button type="submit" className="btn secondary" disabled={!file || !!busy}>{busy === 'preview' ? 'Memeriksa…' : 'Periksa file'}</button>
-            <button type="button" className="btn" disabled={!canSave || !!busy} onClick={() => void send('commit')}>{busy === 'commit' ? 'Menyimpan…' : 'Simpan murid baru'}</button>
+            <button type="button" className="btn" disabled={!canSave || !!busy} onClick={() => void send('commit')}>{busy === 'commit' ? 'Menyimpan…' : 'Simpan ' + noun + ' baru'}</button>
           </>}
       </div>
     </form>
   </div>;
 }
 
-export default function StudentImport({ disabled, onImported }: { disabled: boolean; onImported: () => Promise<void> }) {
+export default function StudentImport({ kind = 'murid', exportQuery = '', disabled, onImported }: { kind?: DirectoryKind; exportQuery?: string; disabled: boolean; onImported: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
 
-  async function downloadTemplate() {
+  async function download(mode: 'template' | 'data') {
     setDownloading(true);
     setError('');
     try {
-      const response = await apiFetch(importPath + '/template');
-      if (!response.ok) throw Error('Contoh Excel gagal diunduh. Periksa sesi dan coba lagi.');
+      const response = await apiFetch(directoryPath(kind) + (mode === 'template' ? '/import/template' : '/export?' + exportQuery));
+      if (!response.ok) throw Error('Excel gagal diunduh. Periksa sesi dan coba lagi.');
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'contoh-impor-murid.xlsx';
+      link.download = `${mode === 'template' ? 'contoh-impor' : 'data'}-${kind === 'murid' ? 'murid' : 'guru-staf'}.xlsx`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) {
@@ -131,9 +137,10 @@ export default function StudentImport({ disabled, onImported }: { disabled: bool
   }
 
   return <div className="student-import">
-    <button className="btn secondary" type="button" onClick={() => void downloadTemplate()} disabled={downloading}><Download size={16}/>{downloading ? 'Mengunduh…' : 'Unduh contoh Excel'}</button>
+    <button className="btn secondary" type="button" onClick={() => void download('template')} disabled={downloading}><Download size={16}/>{downloading ? 'Mengunduh…' : 'Unduh contoh Excel'}</button>
     <button className="btn secondary" type="button" onClick={() => setOpen(true)} disabled={disabled}><Upload size={16}/>Impor Excel</button>
+    <button className="btn secondary" type="button" onClick={() => void download('data')} disabled={downloading || disabled}><Download size={16}/>Ekspor data</button>
     {error && <p className="account-error" role="alert">{error}</p>}
-    {open && <ImportDialog onClose={() => setOpen(false)} onImported={onImported}/>}
+    {open && <ImportDialog kind={kind} onClose={() => setOpen(false)} onImported={onImported}/>}
   </div>;
 }
