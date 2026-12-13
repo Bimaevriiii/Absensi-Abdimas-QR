@@ -128,7 +128,7 @@ func TestStudentImportTransactions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		exec(`INSERT INTO users(id,email,name,role,password_hash) VALUES ($1,$2,$1,$1,'unused')`, role, role+"@example.test")
+		exec(`INSERT INTO users(id,email,username,name,role,password_hash) VALUES ($1,$2,$1,$1,$1,'unused')`, role, role+"@example.test")
 		exec(`INSERT INTO sessions(token_hash,user_id,expires_at) VALUES ($1,$2,$3)`, tokenHash(token), role, time.Now().Add(time.Hour))
 		cookies[role] = &http.Cookie{Name: cookieName, Value: token}
 	}

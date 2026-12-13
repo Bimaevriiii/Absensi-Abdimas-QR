@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net"
@@ -42,7 +43,25 @@ func main() {
 	case "migrate":
 		err = app.Migrate(context.Background(), db)
 	case "create-admin":
-		err = app.CreateAdmin(context.Background(), db, os.Getenv("ADMIN_EMAIL"), os.Getenv("ADMIN_PASSWORD"))
+		err = app.CreateAdmin(context.Background(), db, os.Getenv("ADMIN_USERNAME"), os.Getenv("ADMIN_PASSWORD"))
+	case "list-usernames":
+		rows, listErr := db.QueryContext(ctx, `SELECT COALESCE(email,''), username FROM users ORDER BY username`)
+		if listErr != nil {
+			log.Fatal(listErr)
+		}
+		defer rows.Close()
+		mapping := []map[string]string{}
+		for rows.Next() {
+			var email, username string
+			if err := rows.Scan(&email, &username); err != nil {
+				log.Fatal(err)
+			}
+			mapping = append(mapping, map[string]string{"email_lama": email, "username": username})
+		}
+		err = rows.Err()
+		if err == nil {
+			err = json.NewEncoder(os.Stdout).Encode(mapping)
+		}
 	case "serve":
 		addr := os.Getenv("HTTP_ADDR")
 		if addr == "" {

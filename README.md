@@ -56,16 +56,16 @@ Overlay lokal memasang API di `127.0.0.1:18089`, FE yang diizinkan adalah `http:
 
 Untuk menjalankan Go langsung dari folder `backend`, isi konfigurasi database dan `FRONTEND_ORIGIN`, lalu jalankan `go run ./cmd/hadir migrate` dan `go run ./cmd/hadir serve`.
 
-Buat pengelola pertama hanya pada database baru atau jika akun belum tersedia. Masuk ke container API lalu baca kata sandi secara interaktif.
+Buat Super Admin pertama hanya pada database baru atau jika akun belum tersedia. Masuk ke container API lalu baca kata sandi secara interaktif.
 
 ```bash
 docker compose exec api sh
-read -r -p 'Email admin: ' ADMIN_EMAIL
+read -r -p 'Username Super Admin: ' ADMIN_USERNAME
 read -r -s -p 'Kata sandi minimal 12 karakter: ' ADMIN_PASSWORD
 echo
-export ADMIN_EMAIL ADMIN_PASSWORD
+export ADMIN_USERNAME ADMIN_PASSWORD
 /app/hadir create-admin
-unset ADMIN_EMAIL ADMIN_PASSWORD
+unset ADMIN_USERNAME ADMIN_PASSWORD
 exit
 ```
 
@@ -79,3 +79,19 @@ go vet ./...
 ```
 
 Untuk staging, jalankan `sh backend/deploy/smoke.sh https://api.hadir-staging.ekozenlabs.cloud https://hadir-staging.ekozenlabs.cloud`, lalu uji login dari frontend, unduhan dan impor Excel, serta alur absensi. Hasil tes integrasi memakai database uji yang dapat dikosongkan oleh suite.
+
+## Revisi staging Desember 2026
+
+Login menggunakan username, dengan 1–64 karakter huruf, angka, titik, garis bawah, atau tanda hubung. Username disimpan sebagai huruf kecil. Akun lama otomatis mendapat username dari bagian email sebelum `@`. Karakter lain diganti `-`, awalan diperbaiki dengan `user-`, panjang dasar dibatasi 48 karakter, dan benturan mendapat akhiran `-2`, `-3`, dan seterusnya dalam urutan email lalu ID. Kata sandi dan sesi yang ada tetap berlaku.
+
+Sesudah migrasi, lihat pemetaan akun lama melalui terminal container API dengan `/app/hadir list-usernames`. Perintah ini mencetak JSON email lama dan username, tanpa kata sandi. Buat akun baru memakai `ADMIN_USERNAME` pada perintah `create-admin` di atas.
+
+Label peran adalah Operator (`petugas`), Admin (`operator`), dan Super Admin (`pengelola`). Hak akses mengikuti kode peran tersebut. Super Admin dapat melihat input kata sandi baru saat membuat/reset akun. Database menyimpan hash Argon2id.
+
+Jadwal Senin–Minggu memuat hari aktif, jam masuk dan pulang untuk murid, guru, serta staf. Migrasi menyalin jam lama ke tujuh hari aktif. Riwayat jadwal dipakai untuk tanggal pencatatan manual dan rekap. Jadwal baru berlaku mulai tanggal sekolah saat disimpan. Jam pulang merupakan informasi jadwal, dengan jeda pemindaian pulang tetap lima menit setelah masuk.
+
+Kategori staf disimpan sebagai `employee_category=staf` pada peserta dengan `role=guru`. Guru lama mendapat kategori `guru`. Token QR dan catatan presensi dipertahankan.
+
+`GET /api/reports/class?class=9&parallel=3&from=2026-12-01&to=2026-12-13` tersedia untuk Admin dan Super Admin. `parallel=*` memilih semua paralel, sedangkan nilai kosong memilih paralel yang belum diisi. Periode maksimal 366 hari sampai tanggal sekolah saat ini. Tambahkan `format=xlsx` untuk mengunduh matriks yang sama, dengan nomor induk sebagai teks dan total per status.
+
+Deployment revisi dilakukan berurutan pada resource staging BE lalu FE, setelah backup database. Compose Path staging tetap `compose.yaml`. Setelah deployment, periksa readiness, pemetaan username, login, jadwal, dan ekspor. Untuk rollback aplikasi yang mendahului migrasi username, pulihkan backup database sebelum menjalankan kode lama karena akun baru dapat memiliki email kosong.

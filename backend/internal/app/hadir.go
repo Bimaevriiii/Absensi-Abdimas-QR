@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,24 +17,25 @@ import (
 const minPulangGap = 5 * time.Minute
 
 type actionBody struct {
-	Action     string          `json:"action"`
-	ID         string          `json:"id"`
-	PersonID   string          `json:"person_id"`
-	Name       string          `json:"name"`
-	Number     string          `json:"number"`
-	NumberType string          `json:"number_type"`
-	Student    *studentProfile `json:"student"`
-	Role       string          `json:"role"`
-	Group      string          `json:"group"`
-	Active     *bool           `json:"active"`
-	Token      string          `json:"token"`
-	Mode       string          `json:"mode"`
-	Day        string          `json:"day"`
-	Status     string          `json:"status"`
-	Arrived    string          `json:"arrived"`
-	Departed   string          `json:"departed"`
-	Note       string          `json:"note"`
-	Reason     string          `json:"reason"`
+	EmployeeCategory string          `json:"employee_category"`
+	Action           string          `json:"action"`
+	ID               string          `json:"id"`
+	PersonID         string          `json:"person_id"`
+	Name             string          `json:"name"`
+	Number           string          `json:"number"`
+	NumberType       string          `json:"number_type"`
+	Student          *studentProfile `json:"student"`
+	Role             string          `json:"role"`
+	Group            string          `json:"group"`
+	Active           *bool           `json:"active"`
+	Token            string          `json:"token"`
+	Mode             string          `json:"mode"`
+	Day              string          `json:"day"`
+	Status           string          `json:"status"`
+	Arrived          string          `json:"arrived"`
+	Departed         string          `json:"departed"`
+	Note             string          `json:"note"`
+	Reason           string          `json:"reason"`
 	Settings
 }
 
@@ -54,7 +56,7 @@ func (s *Server) hadir(w http.ResponseWriter, r *http.Request) {
 	switch b.Action {
 	case "demo", "clearDemo":
 		if actor.Role != "pengelola" {
-			writeJSON(w, 403, map[string]string{"error": "Hanya pengelola yang dapat mengelola data contoh."})
+			writeJSON(w, 403, map[string]string{"error": "Hanya Super Admin yang dapat mengelola data contoh."})
 			return
 		}
 	case "person", "active":
@@ -64,12 +66,12 @@ func (s *Server) hadir(w http.ResponseWriter, r *http.Request) {
 		}
 	case "settings":
 		if actor.Role != "pengelola" {
-			writeJSON(w, 403, map[string]string{"error": "Hanya pengelola yang dapat mengubah pengaturan."})
+			writeJSON(w, 403, map[string]string{"error": "Hanya Super Admin yang dapat mengubah pengaturan."})
 			return
 		}
 	case "correct":
 		if actor.Role != "pengelola" {
-			writeJSON(w, 403, map[string]string{"error": "Hanya pengelola yang dapat mengoreksi absensi."})
+			writeJSON(w, 403, map[string]string{"error": "Hanya Super Admin yang dapat mengoreksi absensi."})
 			return
 		}
 	case "lookup", "lookupNumber", "scan", "manual":
@@ -129,7 +131,7 @@ func (s *Server) hadirGet(w http.ResponseWriter, r *http.Request, actor User) {
 	attendance := []Attendance{}
 	// A gate account can look up a specific card, but cannot download the full directory/history.
 	if actor.Role != "petugas" {
-		rows, err := s.db.QueryContext(r.Context(), `SELECT id,token,name,number,role,group_name,active,demo FROM people ORDER BY name`)
+		rows, err := s.db.QueryContext(r.Context(), `SELECT id,token,name,number,role,group_name,active,demo,employee_category,class_parallel FROM people ORDER BY name`)
 		if err != nil {
 			s.fail(w, err)
 			return
@@ -137,7 +139,7 @@ func (s *Server) hadirGet(w http.ResponseWriter, r *http.Request, actor User) {
 		for rows.Next() {
 			var p Person
 			var active, demo bool
-			if err := rows.Scan(&p.ID, &p.Token, &p.Name, &p.Number, &p.Role, &p.GroupName, &active, &demo); err != nil {
+			if err := rows.Scan(&p.ID, &p.Token, &p.Name, &p.Number, &p.Role, &p.GroupName, &active, &demo, &p.EmployeeCategory, &p.ClassParallel); err != nil {
 				rows.Close()
 				s.fail(w, err)
 				return
@@ -197,7 +199,11 @@ type personInserter interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }
 
-func insertPerson(ctx context.Context, db personInserter, name, number, role, group string, profile studentProfile) error {
+func insertPerson(ctx context.Context, db personInserter, name, number, role, group string, profile studentProfile, categories ...string) error {
+	category := "guru"
+	if len(categories) > 0 {
+		category = categories[0]
+	}
 	id, err := newID()
 	if err != nil {
 		return err
@@ -207,10 +213,10 @@ func insertPerson(ctx context.Context, db personInserter, name, number, role, gr
 		return err
 	}
 	_, err = db.ExecContext(ctx, `INSERT INTO people(id, token, name, number, role, group_name,
-		nisn, gender, class_parallel, birth_place, birth_date, nik, home_address)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11,'')::date,$12,$13)`,
+		nisn, gender, class_parallel, birth_place, birth_date, nik, home_address, employee_category)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11,'')::date,$12,$13,$14)`,
 		id, token, name, number, role, group, profile.NISN, profile.Gender, profile.ClassParallel,
-		profile.BirthPlace, profile.BirthDate, profile.NIK, profile.HomeAddress)
+		profile.BirthPlace, profile.BirthDate, profile.NIK, profile.HomeAddress, category)
 	return err
 }
 
@@ -218,6 +224,14 @@ func (s *Server) personAction(w http.ResponseWriter, r *http.Request, b actionBo
 	name, number, group := strings.TrimSpace(b.Name), strings.TrimSpace(b.Number), strings.TrimSpace(b.Group)
 	if _, message := validatePersonIdentity(name, number, group); message != "" || (b.Role != "murid" && b.Role != "guru") {
 		writeJSON(w, 400, map[string]string{"error": "Lengkapi nama, nomor induk, jenis, dan kelas/bagian dengan benar."})
+		return
+	}
+	category := b.EmployeeCategory
+	if category == "" && b.ID == "" {
+		category = "guru"
+	}
+	if category != "" && category != "guru" && category != "staf" {
+		writeJSON(w, 400, map[string]string{"error": "Kategori pegawai tidak valid."})
 		return
 	}
 	profile := studentProfile{}
@@ -234,7 +248,7 @@ func (s *Server) personAction(w http.ResponseWriter, r *http.Request, b actionBo
 	}
 	// Keep identity and profile changes atomic. An omitted profile preserves existing data.
 	if b.ID == "" {
-		if err := insertPerson(r.Context(), s.db, name, number, b.Role, group, profile); err != nil {
+		if err := insertPerson(r.Context(), s.db, name, number, b.Role, group, profile, category); err != nil {
 			s.personWriteError(w, err)
 			return
 		}
@@ -248,9 +262,10 @@ func (s *Server) personAction(w http.ResponseWriter, r *http.Request, b actionBo
 		birth_place=CASE WHEN $6 THEN $10 ELSE birth_place END,
 		birth_date=CASE WHEN $6 THEN NULLIF($11,'')::date ELSE birth_date END,
 		nik=CASE WHEN $6 THEN $12 ELSE nik END,
-		home_address=CASE WHEN $6 THEN $13 ELSE home_address END
+		home_address=CASE WHEN $6 THEN $13 ELSE home_address END,
+ employee_category=CASE WHEN $14='' THEN employee_category ELSE $14 END
 		WHERE id=$5 AND demo=false`, name, number, b.Role, group, b.ID, b.Student != nil, profile.NISN,
-		profile.Gender, profile.ClassParallel, profile.BirthPlace, profile.BirthDate, profile.NIK, profile.HomeAddress)
+		profile.Gender, profile.ClassParallel, profile.BirthPlace, profile.BirthDate, profile.NIK, profile.HomeAddress, category)
 	if err != nil {
 		s.personWriteError(w, err)
 		return
@@ -308,7 +323,7 @@ func (s *Server) activeAction(w http.ResponseWriter, r *http.Request, b actionBo
 func findActivePerson(ctx context.Context, db *sql.DB, token string) (Person, error) {
 	var p Person
 	var active, demo bool
-	err := db.QueryRowContext(ctx, `SELECT id,token,name,number,role,group_name,active,demo FROM people WHERE token=$1 AND active=true`, token).Scan(&p.ID, &p.Token, &p.Name, &p.Number, &p.Role, &p.GroupName, &active, &demo)
+	err := db.QueryRowContext(ctx, `SELECT id,token,name,number,role,group_name,active,demo,employee_category,class_parallel FROM people WHERE token=$1 AND active=true`, token).Scan(&p.ID, &p.Token, &p.Name, &p.Number, &p.Role, &p.GroupName, &active, &demo, &p.EmployeeCategory, &p.ClassParallel)
 	p.Active = boolInt(active)
 	p.Demo = boolInt(demo)
 	return p, err
@@ -391,10 +406,12 @@ func (s *Server) scanAction(w http.ResponseWriter, r *http.Request, actor User, 
 		writeJSON(w, 409, map[string]any{"error": "Sudah absen masuk hari ini. Data tidak digandakan.", "person": p})
 		return
 	}
-	cutoff := cfg.StudentTime
-	if p.Role == "guru" {
-		cutoff = cfg.TeacherTime
+	hours := hoursFor(cfg, day, categoryFor(p.Role, p.EmployeeCategory))
+	if !hours.Active {
+		writeJSON(w, 400, map[string]string{"error": "Hari ini libur untuk kategori peserta ini."})
+		return
 	}
+	cutoff := hours.Arrival
 	late := minutes - clockMinutes(cutoff)
 	if late < 0 {
 		late = 0
@@ -454,6 +471,13 @@ func (s *Server) scanAction(w http.ResponseWriter, r *http.Request, actor User, 
 
 func (s *Server) settingsAction(w http.ResponseWriter, r *http.Request, b actionBody) {
 	cfg := b.Settings
+	if cfg.Weekly == nil {
+		cfg.Weekly = legacySchedule(cfg)
+	}
+	if err := validateSchedule(cfg.Weekly); err != nil {
+		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		return
+	}
 	cfg.School = strings.TrimSpace(cfg.School)
 	if cfg.School == "" || len(cfg.School) > 100 || !validClock(cfg.StudentTime) || !validClock(cfg.TeacherTime) || !validClock(cfg.StudentDepartureTime) || !validClock(cfg.TeacherDepartureTime) || (cfg.Timezone != "Asia/Jakarta" && cfg.Timezone != "Asia/Makassar" && cfg.Timezone != "Asia/Jayapura") {
 		writeJSON(w, 400, map[string]string{"error": "Periksa nama sekolah, jam masuk/pulang, dan zona waktu."})
@@ -474,7 +498,38 @@ func (s *Server) settingsAction(w http.ResponseWriter, r *http.Request, b action
 			return
 		}
 	}
-	_, err := s.db.ExecContext(r.Context(), `INSERT INTO settings(id,school,student_time,teacher_time,student_departure_time,teacher_departure_time,timezone) VALUES('main',$1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET school=excluded.school,student_time=excluded.student_time,teacher_time=excluded.teacher_time,student_departure_time=excluded.student_departure_time,teacher_departure_time=excluded.teacher_departure_time,timezone=excluded.timezone`, cfg.School, cfg.StudentTime, cfg.TeacherTime, cfg.StudentDepartureTime, cfg.TeacherDepartureTime, cfg.Timezone)
+	old, err := readSettings(r.Context(), s.db)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	tx, err := s.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(r.Context(), `SELECT pg_advisory_xact_lock(84260016)`); err != nil {
+		s.fail(w, err)
+		return
+	}
+	_, err = tx.ExecContext(r.Context(), `INSERT INTO settings(id,school,student_time,teacher_time,student_departure_time,teacher_departure_time,timezone) VALUES('main',$1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET school=excluded.school,student_time=excluded.student_time,teacher_time=excluded.teacher_time,student_departure_time=excluded.student_departure_time,teacher_departure_time=excluded.teacher_departure_time,timezone=excluded.timezone`, cfg.School, cfg.StudentTime, cfg.TeacherTime, cfg.StudentDepartureTime, cfg.TeacherDepartureTime, cfg.Timezone)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	oldWeek, _ := json.Marshal(old.Weekly)
+	newWeek, _ := json.Marshal(cfg.Weekly)
+	today, _, err := dayAndMinutes(s.now(), cfg.Timezone)
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(), `INSERT INTO weekly_schedules(settings_id,effective_from,schedule) VALUES('main','0001-01-01',$1) ON CONFLICT DO NOTHING`, string(oldWeek))
+	}
+	if err == nil {
+		_, err = tx.ExecContext(r.Context(), `INSERT INTO weekly_schedules(settings_id,effective_from,schedule) VALUES('main',$1,$2) ON CONFLICT(settings_id,effective_from) DO UPDATE SET schedule=excluded.schedule`, today, string(newWeek))
+	}
+	if err == nil {
+		err = tx.Commit()
+	}
 	if err != nil {
 		s.fail(w, err)
 		return

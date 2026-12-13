@@ -112,13 +112,27 @@ func TestStudentDirectoryUpgrade(t *testing.T) {
 		return response.Body.String()
 	}
 
-	reportBefore := call("pengelola", "GET", "/api/hadir", "", 200, "record-old", "qr-old", "VII A", "Guru Lama")
+	snapshot := func() string {
+		var value string
+		err := testDB.QueryRow(`SELECT jsonb_build_object('people',(SELECT jsonb_agg(jsonb_build_array(id,token,name,number,role,group_name,active,demo) ORDER BY id) FROM people),'attendance',(SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM attendance a))::text`).Scan(&value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	exec(`INSERT INTO users(id,email,name,role,password_hash) VALUES ('duplicate-1','same@a.test','Satu','operator','hash-lama-1'),('duplicate-2','same@b.test','Dua','operator','hash-lama-2')`)
+	reportBefore := snapshot()
 	for range 2 {
 		if err := Migrate(context.Background(), testDB); err != nil {
 			t.Fatal(err)
 		}
 	}
-	reportAfter := call("pengelola", "GET", "/api/hadir", "", 200)
+	var migrated string
+	if err := testDB.QueryRow(`SELECT string_agg(username || ':' || password_hash,',' ORDER BY email) FROM users WHERE id IN ('duplicate-1','duplicate-2')`).Scan(&migrated); err != nil || migrated != "same:hash-lama-1,same-2:hash-lama-2" {
+		t.Fatalf("username migration: %s %v", migrated, err)
+	}
+	reportAfter := snapshot()
+	call("pengelola", "GET", "/api/hadir", "", 200, "record-old", "qr-old", "Guru Lama")
 	if reportAfter != reportBefore {
 		t.Fatal("migrating the directory changed the attendance response")
 	}

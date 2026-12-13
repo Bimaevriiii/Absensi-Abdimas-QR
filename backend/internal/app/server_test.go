@@ -63,7 +63,7 @@ func TestPostgresAPI(t *testing.T) {
 	if _, err := db.Exec(`TRUNCATE attendance, sessions, users, people, settings RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatal(err)
 	}
-	if err := CreateAdmin(context.Background(), db, "admin@example.test", "a strong test password"); err != nil {
+	if err := CreateAdmin(context.Background(), db, "admin", "a strong test password"); err != nil {
 		t.Fatal(err)
 	}
 	s := NewServer(db, false)
@@ -102,26 +102,26 @@ func TestPostgresAPI(t *testing.T) {
 	if code, _, _ := call("GET", "/api/hadir", nil, nil); code != 401 {
 		t.Fatalf("anonymous GET: %d", code)
 	}
-	code, login, adminCookie := call("POST", "/api/auth/login", map[string]any{"email": "admin@example.test", "password": "a strong test password"}, nil)
+	code, login, adminCookie := call("POST", "/api/auth/login", map[string]any{"username": "admin", "password": "a strong test password"}, nil)
 	if code != 200 || adminCookie == nil || adminCookie.Value == "" || login["user"] == nil {
 		t.Fatalf("login: %d %#v", code, login)
 	}
-	if code, _, _ := call("POST", "/api/auth/login", map[string]any{"email": "admin@example.test", "password": "wrong"}, nil); code != 401 {
+	if code, _, _ := call("POST", "/api/auth/login", map[string]any{"username": "admin", "password": "wrong"}, nil); code != 401 {
 		t.Fatalf("bad login: %d", code)
 	}
-	code, _, _ = call("POST", "/api/users", map[string]any{"action": "create", "email": "gate@example.test", "name": "Petugas", "role": "petugas", "password": "a gate password 123"}, adminCookie)
+	code, _, _ = call("POST", "/api/users", map[string]any{"action": "create", "username": "gate", "name": "Petugas", "role": "petugas", "password": "a gate password 123"}, adminCookie)
 	if code != 201 {
 		t.Fatalf("create gate: %d", code)
 	}
-	code, _, _ = call("POST", "/api/users", map[string]any{"action": "create", "email": "operator@example.test", "name": "Operator", "role": "operator", "password": "an operator password 123"}, adminCookie)
+	code, _, _ = call("POST", "/api/users", map[string]any{"action": "create", "username": "operator", "name": "Operator", "role": "operator", "password": "an operator password 123"}, adminCookie)
 	if code != 201 {
 		t.Fatalf("create operator: %d", code)
 	}
-	code, _, operatorCookie := call("POST", "/api/auth/login", map[string]any{"email": "operator@example.test", "password": "an operator password 123"}, nil)
+	code, _, operatorCookie := call("POST", "/api/auth/login", map[string]any{"username": "operator", "password": "an operator password 123"}, nil)
 	if code != 200 || operatorCookie == nil {
 		t.Fatalf("operator login: %d", code)
 	}
-	code, _, gateCookie := call("POST", "/api/auth/login", map[string]any{"email": "gate@example.test", "password": "a gate password 123"}, nil)
+	code, _, gateCookie := call("POST", "/api/auth/login", map[string]any{"username": "gate", "password": "a gate password 123"}, nil)
 	if code != 200 || gateCookie == nil {
 		t.Fatalf("gate login: %d", code)
 	}

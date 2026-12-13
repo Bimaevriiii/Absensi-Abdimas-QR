@@ -98,10 +98,11 @@ func parsePresent(b actionBody, day, timezone, role string, cfg Settings, now ti
 		}
 		departed = &out
 	}
-	cutoff := cfg.StudentTime
-	if role == "guru" {
-		cutoff = cfg.TeacherTime
+	hours := hoursFor(cfg, day, role)
+	if !hours.Active {
+		return nil, nil, "", 0, errors.New("Tanggal tersebut libur untuk kategori peserta ini")
 	}
+	cutoff := hours.Arrival
 	late := minutes - clockMinutes(cutoff)
 	if late < 0 {
 		late = 0
@@ -156,11 +157,11 @@ func (s *Server) manualAction(w http.ResponseWriter, r *http.Request, actor User
 		return
 	}
 	if b.Status == "Hadir" && actor.Role != "pengelola" {
-		writeJSON(w, 403, map[string]string{"error": "Hanya pengelola dapat menambah catatan hadir yang terlewat."})
+		writeJSON(w, 403, map[string]string{"error": "Hanya Super Admin dapat menambah catatan hadir yang terlewat."})
 		return
 	}
 	var role string
-	err = s.db.QueryRowContext(r.Context(), `SELECT role FROM people WHERE id=$1 AND active=true`, b.PersonID).Scan(&role)
+	err = s.db.QueryRowContext(r.Context(), `SELECT CASE WHEN role='guru' THEN employee_category ELSE role END FROM people WHERE id=$1 AND active=true`, b.PersonID).Scan(&role)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeJSON(w, 404, map[string]string{"error": "Peserta tidak ditemukan atau nonaktif."})
 		return
@@ -172,6 +173,15 @@ func (s *Server) manualAction(w http.ResponseWriter, r *http.Request, actor User
 	id, err := newID()
 	if err != nil {
 		s.fail(w, err)
+		return
+	}
+	cfg, err = s.settingsAt(r.Context(), cfg, day)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if !hoursFor(cfg, day, role).Active {
+		writeJSON(w, 400, map[string]string{"error": "Tanggal tersebut libur untuk kategori peserta ini."})
 		return
 	}
 	record := Attendance{ID: id, PersonID: b.PersonID, Day: day, Status: b.Status, Note: note, Source: "manual"}
@@ -194,7 +204,7 @@ func (s *Server) manualAction(w http.ResponseWriter, r *http.Request, actor User
 	defer tx.Rollback()
 	_, err = tx.ExecContext(r.Context(), `INSERT INTO attendance(id,person_id,day,arrived,departed,status,late_minutes,note,source) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, record.ID, record.PersonID, record.Day, record.Arrived, record.Departed, record.Status, record.LateMinutes, record.Note, record.Source)
 	if uniqueViolation(err) {
-		writeJSON(w, 409, map[string]string{"error": "Peserta sudah memiliki catatan pada tanggal tersebut. Gunakan koreksi oleh pengelola."})
+		writeJSON(w, 409, map[string]string{"error": "Peserta sudah memiliki catatan pada tanggal tersebut. Gunakan koreksi oleh Super Admin."})
 		return
 	}
 	if err != nil {
@@ -232,11 +242,16 @@ func (s *Server) correctAction(w http.ResponseWriter, r *http.Request, actor Use
 	defer tx.Rollback()
 	var before Attendance
 	var role string
-	err = tx.QueryRowContext(r.Context(), `SELECT a.id,a.person_id,a.day::text,a.arrived,a.departed,a.status,a.late_minutes,a.note,a.source,p.role FROM attendance a JOIN people p ON p.id=a.person_id WHERE a.id=$1 FOR UPDATE OF a`, b.ID).Scan(&before.ID, &before.PersonID, &before.Day, &before.Arrived, &before.Departed, &before.Status, &before.LateMinutes, &before.Note, &before.Source, &role)
+	err = tx.QueryRowContext(r.Context(), `SELECT a.id,a.person_id,a.day::text,a.arrived,a.departed,a.status,a.late_minutes,a.note,a.source,CASE WHEN p.role='guru' THEN p.employee_category ELSE p.role END FROM attendance a JOIN people p ON p.id=a.person_id WHERE a.id=$1 FOR UPDATE OF a`, b.ID).Scan(&before.ID, &before.PersonID, &before.Day, &before.Arrived, &before.Departed, &before.Status, &before.LateMinutes, &before.Note, &before.Source, &role)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeJSON(w, 404, map[string]string{"error": "Catatan absensi tidak ditemukan."})
 		return
 	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	cfg, err = s.settingsAt(r.Context(), cfg, before.Day)
 	if err != nil {
 		s.fail(w, err)
 		return

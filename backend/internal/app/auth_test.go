@@ -33,7 +33,7 @@ func TestLoginLimiterAndUserGuards(t *testing.T) {
 	if _, err := db.Exec(`TRUNCATE attendance, sessions, users, people, settings RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatal(err)
 	}
-	for _, e := range []string{"a@example.test", "b@example.test"} {
+	for _, e := range []string{"a", "b"} {
 		if err := CreateAdmin(ctx, db, e, "a strong test password"); err != nil {
 			t.Fatal(err)
 		}
@@ -56,16 +56,16 @@ func TestLoginLimiterAndUserGuards(t *testing.T) {
 		return w.Code, nil
 	}
 	login := func(email, pw string) (int, *http.Cookie) {
-		return call("/api/auth/login", map[string]any{"email": email, "password": pw}, nil)
+		return call("/api/auth/login", map[string]any{"username": strings.Split(email, "@")[0], "password": pw}, nil)
 	}
 
 	// Limiter: 5 failures (even for an unknown email), then 429, but not for another email from the same IP.
 	for i := 0; i < maxFails; i++ {
-		if code, _ := login("nobody@example.test", "wrong"); code != 401 {
+		if code, _ := login("nobody", "wrong"); code != 401 {
 			t.Fatalf("fail %d: %d", i, code)
 		}
 	}
-	if code, _ := login("nobody@example.test", "wrong"); code != 429 {
+	if code, _ := login("nobody", "wrong"); code != 429 {
 		t.Fatalf("expected 429, got %d", code)
 	}
 	if code, _ := login("a@example.test", "a strong test password"); code == 429 {
@@ -82,8 +82,8 @@ func TestLoginLimiterAndUserGuards(t *testing.T) {
 	}
 
 	var idA, idB string
-	db.QueryRow(`SELECT id FROM users WHERE email='a@example.test'`).Scan(&idA)
-	db.QueryRow(`SELECT id FROM users WHERE email='b@example.test'`).Scan(&idB)
+	db.QueryRow(`SELECT id FROM users WHERE username='a'`).Scan(&idA)
+	db.QueryRow(`SELECT id FROM users WHERE username='b'`).Scan(&idB)
 	act := func(c *http.Cookie, action, id, role string) int {
 		code, _ := call("/api/users", map[string]any{"action": action, "id": id, "role": role}, c)
 		return code

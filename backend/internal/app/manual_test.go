@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ func TestManualStatusAndAudit(t *testing.T) {
 	if _, err := db.Exec(`TRUNCATE attendance_audit,attendance,sessions,users,people,settings RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatal(err)
 	}
-	if err := CreateAdmin(context.Background(), db, "admin3@example.test", "a strong test password"); err != nil {
+	if err := CreateAdmin(context.Background(), db, "admin3", "a strong test password"); err != nil {
 		t.Fatal(err)
 	}
 	s := NewServer(db, false)
@@ -67,24 +68,24 @@ func TestManualStatusAndAudit(t *testing.T) {
 		}
 		return w.Code, out, set
 	}
-	code, _, admin := call("POST", "/api/auth/login", map[string]any{"email": "admin3@example.test", "password": "a strong test password"}, nil)
+	code, _, admin := call("POST", "/api/auth/login", map[string]any{"username": "admin3", "password": "a strong test password"}, nil)
 	if code != 200 || admin == nil {
 		t.Fatalf("admin login %d", code)
 	}
 	for _, item := range []map[string]string{
-		{"email": "gate3@example.test", "name": "Gerbang", "role": "petugas", "password": "a gate password 123"},
-		{"email": "operator3@example.test", "name": "Operator", "role": "operator", "password": "an operator password 123"},
+		{"username": "gate3", "name": "Gerbang", "role": "petugas", "password": "a gate password 123"},
+		{"username": "operator3", "name": "Operator", "role": "operator", "password": "an operator password 123"},
 	} {
-		body := map[string]any{"action": "create", "email": item["email"], "name": item["name"], "role": item["role"], "password": item["password"]}
+		body := map[string]any{"action": "create", "username": item["username"], "name": item["name"], "role": item["role"], "password": item["password"]}
 		if code, _, _ := call("POST", "/api/users", body, admin); code != 201 {
 			t.Fatalf("create %s: %d", item["role"], code)
 		}
 	}
-	code, _, gate := call("POST", "/api/auth/login", map[string]any{"email": "gate3@example.test", "password": "a gate password 123"}, nil)
+	code, _, gate := call("POST", "/api/auth/login", map[string]any{"username": "gate3", "password": "a gate password 123"}, nil)
 	if code != 200 || gate == nil {
 		t.Fatalf("gate login %d", code)
 	}
-	code, _, operator := call("POST", "/api/auth/login", map[string]any{"email": "operator3@example.test", "password": "an operator password 123"}, nil)
+	code, _, operator := call("POST", "/api/auth/login", map[string]any{"username": "operator3", "password": "an operator password 123"}, nil)
 	if code != 200 || operator == nil {
 		t.Fatalf("operator login %d", code)
 	}
@@ -226,7 +227,7 @@ func TestScanConvertGapDemoAndPrivacy(t *testing.T) {
 	if _, err := db.Exec(`TRUNCATE attendance_audit,attendance,sessions,users,people,settings RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatal(err)
 	}
-	if err := CreateAdmin(context.Background(), db, "admin4@example.test", "a strong test password"); err != nil {
+	if err := CreateAdmin(context.Background(), db, "admin4", "a strong test password"); err != nil {
 		t.Fatal(err)
 	}
 	s := NewServer(db, false)
@@ -253,14 +254,14 @@ func TestScanConvertGapDemoAndPrivacy(t *testing.T) {
 		return w.Code, out, set
 	}
 	login := func(email, pw string) *http.Cookie {
-		_, _, c := call("POST", "/api/auth/login", map[string]any{"email": email, "password": pw}, nil)
+		_, _, c := call("POST", "/api/auth/login", map[string]any{"username": strings.Split(email, "@")[0], "password": pw}, nil)
 		if c == nil {
 			t.Fatalf("login %s", email)
 		}
 		return c
 	}
 	admin := login("admin4@example.test", "a strong test password")
-	if code, _, _ := call("POST", "/api/users", map[string]any{"action": "create", "email": "op4@example.test", "name": "Op", "role": "operator", "password": "an operator password 123"}, admin); code != 201 {
+	if code, _, _ := call("POST", "/api/users", map[string]any{"action": "create", "username": "op4", "name": "Op", "role": "operator", "password": "an operator password 123"}, admin); code != 201 {
 		t.Fatalf("create operator %d", code)
 	}
 	operator := login("op4@example.test", "an operator password 123")
@@ -378,7 +379,7 @@ func TestParallelMasukOneWinner(t *testing.T) {
 	if _, err := db.Exec(`TRUNCATE attendance_audit,attendance,sessions,users,people,settings RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatal(err)
 	}
-	if err := CreateAdmin(context.Background(), db, "admin5@example.test", "a strong test password"); err != nil {
+	if err := CreateAdmin(context.Background(), db, "admin5", "a strong test password"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO people(id,token,name,number,role,group_name) VALUES('p1','tok','S','9','murid','VII A')`); err != nil {
@@ -386,7 +387,7 @@ func TestParallelMasukOneWinner(t *testing.T) {
 	}
 	s := NewServer(db, false)
 	s.now = func() time.Time { return time.Date(2026, 11, 15, 1, 0, 0, 0, time.UTC) }
-	r := httptest.NewRequest("POST", "/api/auth/login", bytes.NewReader([]byte(`{"email":"admin5@example.test","password":"a strong test password"}`)))
+	r := httptest.NewRequest("POST", "/api/auth/login", bytes.NewReader([]byte(`{"username": "admin5","password":"a strong test password"}`)))
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, r)

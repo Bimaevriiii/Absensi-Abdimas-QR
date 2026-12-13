@@ -8,7 +8,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"net/mail"
 	"strings"
 	"sync"
 	"time"
@@ -22,7 +21,7 @@ type Server struct {
 	frontendOrigin string
 	now            func() time.Time
 	mu             sync.Mutex
-	fails          map[string]failure // login failures keyed by "ip:..." and "email:..."
+	fails          map[string]failure // login failures keyed by "ip:..." and "username:..."
 	hashSem        chan struct{}      // bounds concurrent 64MB argon2 runs
 }
 
@@ -84,6 +83,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/hadir":
 		if r.Method == http.MethodGet || r.Method == http.MethodPost {
 			s.hadir(w, r)
+			return
+		}
+	case "/api/reports/class":
+		if r.Method == http.MethodGet {
+			s.classReportGet(w, r)
 			return
 		}
 	case "/api/students":
@@ -153,29 +157,29 @@ func (s *Server) requireUser(w http.ResponseWriter, r *http.Request, roles ...st
 }
 
 type loginBody struct {
-	Email    string `json:"email"`
+	Username string `json:"username"`
 	Password string `json:"password"`
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var b loginBody
 	if decodeJSON(r, &b) != nil {
-		writeJSON(w, 400, map[string]string{"error": "Periksa email dan kata sandi."})
+		writeJSON(w, 400, map[string]string{"error": "Periksa username dan kata sandi."})
 		return
 	}
-	email := strings.ToLower(strings.TrimSpace(b.Email))
-	if len(b.Password) > maxPassword || len(email) > 254 {
-		writeJSON(w, 400, map[string]string{"error": "Periksa email dan kata sandi."})
+	username := strings.ToLower(strings.TrimSpace(b.Username))
+	if len(b.Password) > maxPassword || !validUsername(username) {
+		writeJSON(w, 400, map[string]string{"error": "Periksa username dan kata sandi."})
 		return
 	}
-	ipKey, emailKey := "ip:"+s.clientIP(r), "email:"+email
-	if s.blocked(ipKey, maxIPFails) || s.blocked(emailKey, maxFails) {
+	ipKey, usernameKey := "ip:"+s.clientIP(r), "username:"+username
+	if s.blocked(ipKey, maxIPFails) || s.blocked(usernameKey, maxFails) {
 		writeJSON(w, 429, map[string]string{"error": "Terlalu banyak percobaan. Coba lagi nanti."})
 		return
 	}
 	var u User
 	var hash string
-	err := s.db.QueryRowContext(r.Context(), `SELECT id,email,name,role,password_hash FROM users WHERE email=$1 AND active=true`, email).Scan(&u.ID, &u.Email, &u.Name, &u.Role, &hash)
+	err := s.db.QueryRowContext(r.Context(), `SELECT id,COALESCE(email,''),name,role,password_hash,username FROM users WHERE username=$1 AND active=true`, username).Scan(&u.ID, &u.Email, &u.Name, &u.Role, &hash, &u.Username)
 	if errors.Is(err, sql.ErrNoRows) {
 		hash, err = dummyHash(), nil // equalize timing with the known-user path
 		u = User{}
@@ -185,11 +189,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.verify(hash, b.Password) || u.ID == "" {
-		s.addFails(ipKey, emailKey)
-		writeJSON(w, 401, map[string]string{"error": "Email atau kata sandi tidak sesuai."})
+		s.addFails(ipKey, usernameKey)
+		writeJSON(w, 401, map[string]string{"error": "Username atau kata sandi tidak sesuai."})
 		return
 	}
-	s.clearFails(emailKey)
+	s.clearFails(usernameKey)
 	if _, err := s.db.ExecContext(r.Context(), `DELETE FROM sessions WHERE expires_at<$1`, s.now()); err != nil {
 		log.Printf("session purge: %v", err)
 	}
@@ -226,6 +230,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 }
 
 type userBody struct {
+	Username string `json:"username"`
 	Action   string `json:"action"`
 	ID       string `json:"id"`
 	Email    string `json:"email"`
@@ -240,7 +245,7 @@ func (s *Server) users(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		rows, err := s.db.QueryContext(r.Context(), `SELECT id,email,name,role,active FROM users ORDER BY email`)
+		rows, err := s.db.QueryContext(r.Context(), `SELECT id,COALESCE(email,''),name,role,active,username FROM users ORDER BY username`)
 		if err != nil {
 			s.fail(w, err)
 			return
@@ -248,13 +253,13 @@ func (s *Server) users(w http.ResponseWriter, r *http.Request) {
 		defer rows.Close()
 		out := []map[string]any{}
 		for rows.Next() {
-			var id, email, name, role string
+			var id, email, name, role, username string
 			var active bool
-			if err := rows.Scan(&id, &email, &name, &role, &active); err != nil {
+			if err := rows.Scan(&id, &email, &name, &role, &active, &username); err != nil {
 				s.fail(w, err)
 				return
 			}
-			out = append(out, map[string]any{"id": id, "email": email, "name": name, "role": role, "active": active})
+			out = append(out, map[string]any{"id": id, "email": email, "username": username, "name": name, "role": role, "active": active})
 		}
 		if err := rows.Err(); err != nil {
 			s.fail(w, err)
@@ -270,11 +275,10 @@ func (s *Server) users(w http.ResponseWriter, r *http.Request) {
 	}
 	switch b.Action {
 	case "create":
-		email := strings.ToLower(strings.TrimSpace(b.Email))
+		username := strings.ToLower(strings.TrimSpace(b.Username))
 		name := strings.TrimSpace(b.Name)
-		address, parseErr := mail.ParseAddress(email)
-		if parseErr != nil || address.Address != email || len(email) > 254 || name == "" || len(name) > 100 || len(b.Password) < 12 || len(b.Password) > maxPassword || (b.Role != "pengelola" && b.Role != "operator" && b.Role != "petugas") {
-			writeJSON(w, 400, map[string]string{"error": "Periksa email, nama, peran, dan kata sandi minimal 12 dan maksimal 128 karakter."})
+		if !validUsername(username) || name == "" || len(name) > 100 || len(b.Password) < 12 || len(b.Password) > maxPassword || (b.Role != "pengelola" && b.Role != "operator" && b.Role != "petugas") {
+			writeJSON(w, 400, map[string]string{"error": "Periksa username, nama, peran, dan kata sandi minimal 12 dan maksimal 128 karakter."})
 			return
 		}
 		id, err := newID()
@@ -287,17 +291,17 @@ func (s *Server) users(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, err)
 			return
 		}
-		_, err = s.db.ExecContext(r.Context(), `INSERT INTO users(id,email,name,role,password_hash) VALUES($1,$2,$3,$4,$5)`, id, email, name, b.Role, hash)
+		_, err = s.db.ExecContext(r.Context(), `INSERT INTO users(id,username,name,role,password_hash) VALUES($1,$2,$3,$4,$5)`, id, username, name, b.Role, hash)
 		if uniqueViolation(err) {
-			writeJSON(w, 409, map[string]string{"error": "Email sudah digunakan."})
+			writeJSON(w, 409, map[string]string{"error": "Username sudah digunakan."})
 			return
 		}
 		if err != nil {
 			s.fail(w, err)
 			return
 		}
-		log.Printf("audit: %s created user %s role=%s", actor.Email, email, b.Role)
-		writeJSON(w, 201, map[string]any{"user": User{ID: id, Email: email, Name: name, Role: b.Role}})
+		log.Printf("audit: %s created user %s role=%s", actor.Username, username, b.Role)
+		writeJSON(w, 201, map[string]any{"user": User{ID: id, Username: username, Name: name, Role: b.Role}})
 	case "deactivate":
 		if b.ID == "" || b.ID == actor.ID {
 			writeJSON(w, 400, map[string]string{"error": "Pilih akun lain yang akan dinonaktifkan."})
@@ -310,11 +314,11 @@ func (s *Server) users(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, err)
 			return
 		}
-		log.Printf("audit: %s deactivated user %s", actor.Email, b.ID)
+		log.Printf("audit: %s deactivated user %s", actor.Username, b.ID)
 		writeJSON(w, 200, map[string]string{"message": "Akun dinonaktifkan."})
 	case "activate":
 		if b.ID != "" && s.setUser(w, r, b.ID, false, `UPDATE users SET active=true WHERE id=$1`) {
-			log.Printf("audit: %s activated user %s", actor.Email, b.ID)
+			log.Printf("audit: %s activated user %s", actor.Username, b.ID)
 			writeJSON(w, 200, map[string]string{"message": "Akun diaktifkan."})
 		} else if b.ID == "" {
 			writeJSON(w, 400, map[string]string{"error": "ID akun diperlukan."})
@@ -325,7 +329,7 @@ func (s *Server) users(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if b.ID != "" && s.setUser(w, r, b.ID, b.Role != "pengelola", `UPDATE users SET role=$2 WHERE id=$1`, b.Role) {
-			log.Printf("audit: %s set role of user %s to %s", actor.Email, b.ID, b.Role)
+			log.Printf("audit: %s set role of user %s to %s", actor.Username, b.ID, b.Role)
 			writeJSON(w, 200, map[string]string{"message": "Peran diperbarui."})
 		} else if b.ID == "" {
 			writeJSON(w, 400, map[string]string{"error": "ID akun diperlukan."})
@@ -355,7 +359,7 @@ func (s *Server) users(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, err)
 			return
 		}
-		log.Printf("audit: %s reset password of user %s", actor.Email, b.ID)
+		log.Printf("audit: %s reset password of user %s", actor.Username, b.ID)
 		writeJSON(w, 200, map[string]string{"message": "Kata sandi diperbarui; sesi lama berakhir."})
 	default:
 		writeJSON(w, 400, map[string]string{"error": "Tindakan tidak dikenal."})
@@ -389,7 +393,7 @@ func (s *Server) setUser(w http.ResponseWriter, r *http.Request, id string, demo
 	if err == nil && demote && role == "pengelola" && active {
 		err = tx.QueryRowContext(r.Context(), `SELECT count(*) FROM users WHERE role='pengelola' AND active=true`).Scan(&n)
 		if err == nil && n <= 1 {
-			writeJSON(w, 409, map[string]string{"error": "Minimal harus ada satu pengelola aktif."})
+			writeJSON(w, 409, map[string]string{"error": "Minimal harus ada satu Super Admin aktif."})
 			return false
 		}
 	}

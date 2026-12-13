@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"net/mail"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -23,11 +23,11 @@ import (
 const cookieName = "hadir_session"
 const sessionTTL = 12 * time.Hour
 const maxPassword = 128
-const maxFails = 5    // per email
+const maxFails = 5    // per username
 const maxIPFails = 30 // per IP; higher because a whole school can share one NAT address
 const failWindow = 15 * time.Minute
 
-// dummyHash is verified when the email is unknown so response time doesn't reveal accounts.
+// dummyHash is verified when the username is unknown so response time doesn't reveal accounts.
 var dummyHash = sync.OnceValue(func() string { h, _ := passwordHash("dummy password for timing"); return h })
 
 type failure struct {
@@ -113,11 +113,10 @@ func verifyPassword(encoded, password string) bool {
 	return subtle.ConstantTimeCompare(actual, key) == 1
 }
 
-func CreateAdmin(ctx context.Context, db *sql.DB, email, password string) error {
-	email = strings.ToLower(strings.TrimSpace(email))
-	address, err := mail.ParseAddress(email)
-	if err != nil || address.Address != email || len(password) < 12 {
-		return errors.New("ADMIN_EMAIL must be a valid email and ADMIN_PASSWORD must contain at least 12 characters")
+func CreateAdmin(ctx context.Context, db *sql.DB, username, password string) error {
+	username = strings.ToLower(strings.TrimSpace(username))
+	if !validUsername(username) || len(password) < 12 || len(password) > maxPassword {
+		return errors.New("ADMIN_USERNAME must use 1-64 letters, digits, dots, underscores or hyphens; ADMIN_PASSWORD must contain 12-128 characters")
 	}
 	hash, err := passwordHash(password)
 	if err != nil {
@@ -127,7 +126,7 @@ func CreateAdmin(ctx context.Context, db *sql.DB, email, password string) error 
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, `INSERT INTO users(id,email,name,role,password_hash) VALUES($1,$2,$3,'pengelola',$4)`, id, email, "Pengelola", hash)
+	_, err = db.ExecContext(ctx, `INSERT INTO users(id,username,name,role,password_hash) VALUES($1,$2,'Super Admin','pengelola',$3)`, id, username, hash)
 	return err
 }
 
@@ -142,7 +141,7 @@ func (s *Server) sessionUser(ctx context.Context, req *http.Request) (User, erro
 		return User{}, sql.ErrNoRows
 	}
 	var u User
-	err = s.db.QueryRowContext(ctx, `SELECT u.id,u.email,u.name,u.role FROM sessions x JOIN users u ON u.id=x.user_id WHERE x.token_hash=$1 AND x.expires_at>$2 AND u.active=true`, tokenHash(cookie.Value), s.now()).Scan(&u.ID, &u.Email, &u.Name, &u.Role)
+	err = s.db.QueryRowContext(ctx, `SELECT u.id,COALESCE(u.email,''),u.name,u.role,u.username FROM sessions x JOIN users u ON u.id=x.user_id WHERE x.token_hash=$1 AND x.expires_at>$2 AND u.active=true`, tokenHash(cookie.Value), s.now()).Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.Username)
 	return u, err
 }
 
@@ -153,3 +152,7 @@ func (s *Server) setSessionCookie(w http.ResponseWriter, token string, expires t
 func (s *Server) clearSessionCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.cookieSecure, SameSite: http.SameSiteStrictMode})
 }
+
+var usernamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
+
+func validUsername(value string) bool { return usernamePattern.MatchString(value) }

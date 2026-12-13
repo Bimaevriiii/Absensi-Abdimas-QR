@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"embed"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -16,14 +17,16 @@ import (
 var migrations embed.FS
 
 type Person struct {
-	ID        string `json:"id"`
-	Token     string `json:"token"`
-	Name      string `json:"name"`
-	Number    string `json:"number"`
-	Role      string `json:"role"`
-	GroupName string `json:"group_name"`
-	Active    int    `json:"active"`
-	Demo      int    `json:"demo"`
+	EmployeeCategory string `json:"employee_category"`
+	ClassParallel    string `json:"class_parallel"`
+	ID               string `json:"id"`
+	Token            string `json:"token"`
+	Name             string `json:"name"`
+	Number           string `json:"number"`
+	Role             string `json:"role"`
+	GroupName        string `json:"group_name"`
+	Active           int    `json:"active"`
+	Demo             int    `json:"demo"`
 }
 
 type Attendance struct {
@@ -39,21 +42,23 @@ type Attendance struct {
 }
 
 type Settings struct {
-	School               string `json:"school"`
-	StudentTime          string `json:"student_time"`
-	TeacherTime          string `json:"teacher_time"`
-	StudentDepartureTime string `json:"student_departure_time"`
-	TeacherDepartureTime string `json:"teacher_departure_time"`
-	Timezone             string `json:"timezone"`
+	Weekly               []ScheduleDay `json:"weekly"`
+	School               string        `json:"school"`
+	StudentTime          string        `json:"student_time"`
+	TeacherTime          string        `json:"teacher_time"`
+	StudentDepartureTime string        `json:"student_departure_time"`
+	TeacherDepartureTime string        `json:"teacher_departure_time"`
+	Timezone             string        `json:"timezone"`
 }
 
 var defaults = Settings{School: "Sekolah Kita", StudentTime: "07:00", TeacherTime: "06:45", StudentDepartureTime: "13:00", TeacherDepartureTime: "14:00", Timezone: "Asia/Jakarta"}
 
 type User struct {
-	ID    string `json:"id"`
-	Email string `json:"email"`
-	Name  string `json:"name"`
-	Role  string `json:"role"`
+	Username string `json:"username"`
+	ID       string `json:"id"`
+	Email    string `json:"email"`
+	Name     string `json:"name"`
+	Role     string `json:"role"`
 }
 
 func newID() (string, error) {
@@ -119,8 +124,23 @@ func readSettings(ctx context.Context, db *sql.DB) (Settings, error) {
 	var cfg Settings
 	err := db.QueryRowContext(ctx, `SELECT school,student_time,teacher_time,student_departure_time,teacher_departure_time,timezone FROM settings WHERE id='main'`).Scan(&cfg.School, &cfg.StudentTime, &cfg.TeacherTime, &cfg.StudentDepartureTime, &cfg.TeacherDepartureTime, &cfg.Timezone)
 	if errors.Is(err, sql.ErrNoRows) {
-		return defaults, nil
+		cfg = defaults
+		cfg.Weekly = legacySchedule(cfg)
+		return cfg, nil
 	}
+	if err != nil {
+		return cfg, err
+	}
+	cfg.Weekly = legacySchedule(cfg)
+	var raw []byte
+	err = db.QueryRowContext(ctx, `SELECT schedule FROM weekly_schedules WHERE settings_id='main' ORDER BY effective_from DESC LIMIT 1`).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return cfg, nil
+	}
+	if err != nil {
+		return cfg, err
+	}
+	err = json.Unmarshal(raw, &cfg.Weekly)
 	return cfg, err
 }
 
