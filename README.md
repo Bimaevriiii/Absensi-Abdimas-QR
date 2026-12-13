@@ -95,3 +95,18 @@ Kategori staf disimpan sebagai `employee_category=staf` pada peserta dengan `rol
 `GET /api/reports/class?class=9&parallel=3&from=2026-12-01&to=2026-12-13` tersedia untuk Admin dan Super Admin. `parallel=*` memilih semua paralel, sedangkan nilai kosong memilih paralel yang belum diisi. Periode maksimal 366 hari sampai tanggal sekolah saat ini. Tambahkan `format=xlsx` untuk mengunduh matriks yang sama, dengan nomor induk sebagai teks dan total per status.
 
 Deployment revisi dilakukan berurutan pada resource staging BE lalu FE, setelah backup database. Compose Path staging tetap `compose.yaml`. Setelah deployment, periksa readiness, pemetaan username, login, jadwal, dan ekspor. Untuk rollback aplikasi yang mendahului migrasi username, pulihkan backup database sebelum menjalankan kode lama karena akun baru dapat memiliki email kosong.
+
+
+## Rekap dan Excel direktori
+
+`GET /api/reports/class` menerima `kind=murid` beserta `class` dan `parallel`, atau `kind=guru` beserta `employee_category=all|guru|staf` dan opsional `group` untuk bagian. Gunakan `from` dan `to` dengan periode maksimal 366 hari. Parameter `page` memilih halaman berisi 20 peserta. Respons menambahkan `total`, `page`, dan `page_size`. Permintaan tanpa `kind` memakai murid dan permintaan tanpa `page` mempertahankan hasil lengkap untuk pemanggil lama. `format=xlsx` mengunduh matriks status, sedangkan `format=csv` mengunduh rincian harian termasuk jam, status, dan keterangan. Ekspor mencakup seluruh peserta sesuai filter. Sel identitas pada Excel memakai teks. CSV memberi awalan apostrof pada nomor bernol awal dan nilai yang dapat dibaca sebagai formula.
+
+Endpoint Excel tersedia bagi Admin dan Super Admin.
+
+- `GET /api/students/export` mengunduh biodata murid dengan sembilan kolom sesuai template impor.
+- `GET /api/employees/export` mengunduh sheet `Guru & Staf` dengan kolom `NIP`, `NAMA`, `KATEGORI`, `BAGIAN`.
+- Ekspor direktori menerima `q`, `group`, `parallel` dan `employee_category`. `parallel=*` atau parameter yang dihilangkan mencakup semua paralel. Nilai kosong memilih paralel yang belum diisi.
+- `GET /api/employees/import/template` mengunduh template kosong dan sheet contoh.
+- `POST /api/employees/import?mode=preview|commit` menerima body biner XLSX dengan Content-Type Excel. Batas unggahan 1 MiB dan 5.000 baris. NIP harus berupa sel teks, kategori berisi `guru` atau `staf`. Preview menunjukkan baris baru, dilewati, dan bermasalah. Commit memvalidasi ulang dalam transaksi dan menyimpan seluruh baris valid bersama. Nomor yang sudah terdaftar sebagai pegawai dilewati. Konflik dengan NIS Lokal murid atau masalah validasi menggagalkan penyimpanan file.
+
+Pembaruan ini memakai struktur database yang sudah tersedia. Terapkan resource `staging-be` kemudian `staging-fe`, dengan Compose Path `compose.yaml` dan konfigurasi domain BE/FE sesuai bagian Dokploy di atas.

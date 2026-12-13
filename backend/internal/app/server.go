@@ -38,7 +38,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
-		if r.URL.Path != "/api/students/import" && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		if r.URL.Path != "/api/students/import" && r.URL.Path != "/api/employees/import" && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 			writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "Kirim data JSON."})
 			return
 		}
@@ -103,6 +103,26 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/students/import/template":
 		if r.Method == http.MethodGet {
 			s.downloadStudentTemplate(w, r)
+			return
+		}
+	case "/api/employees/import":
+		if r.Method == http.MethodPost {
+			s.importEmployees(w, r)
+			return
+		}
+	case "/api/employees/import/template":
+		if r.Method == http.MethodGet {
+			s.downloadEmployeeTemplate(w, r)
+			return
+		}
+	case "/api/employees/export":
+		if r.Method == http.MethodGet {
+			s.directoryExport(w, r, "guru")
+			return
+		}
+	case "/api/students/export":
+		if r.Method == http.MethodGet {
+			s.directoryExport(w, r, "murid")
 			return
 		}
 	case "/api/audit":
