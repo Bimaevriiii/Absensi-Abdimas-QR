@@ -81,7 +81,7 @@ export default function GateManualStatus({ today, onSaved }: { today: string; on
     {message && <p className="account-success" role="status">{message}</p>}
     {found && <div className="manual-found">
       <strong>{found.person.name}</strong><span>{found.person.number} · {found.person.group_name} · {roleLabel(found.person.role)}</span>
-      {found.record ? <p>Catatan hari ini sudah ada: <strong>{found.record.status}</strong>. Koreksi hanya dapat dilakukan pengelola melalui rekap.</p> :
+      {found.record ? <p>Catatan hari ini sudah ada: <strong>{found.record.status}</strong>. Koreksi hanya dapat dilakukan Super Admin melalui rekap.</p> :
         <form onSubmit={save} className="manual-status-form" {...idValidity}>
           <label>Status<select value={status} onChange={event => setStatus(event.target.value)}><option>Izin</option><option>Sakit</option><option>Alpa</option></select></label>
           <label>Alasan / keterangan<textarea value={reason} onChange={event => setReason(event.target.value)} minLength={5} maxLength={500} required placeholder="Contoh: Surat izin diterima" /></label>

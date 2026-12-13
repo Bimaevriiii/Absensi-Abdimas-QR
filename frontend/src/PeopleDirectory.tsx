@@ -29,6 +29,7 @@ type PersonAction = {
   role: string;
   group: string;
   student?: StudentProfile;
+  employee_category?: string;
 };
 
 const birthDateFormat = new Intl.DateTimeFormat('id-ID', {
@@ -78,7 +79,7 @@ export function PeopleDirectory({ people, role, profiles, ...actions }: Director
 }) {
   const showCards = useSyncExternalStore(subscribeToLayout, () => cardLayout.matches);
   if (showCards) {
-    return <ul className="directory-cards" aria-label="Daftar murid dan guru">
+    return <ul className="directory-cards" aria-label="Daftar murid, guru, dan staf">
       {people.map(person => {
         const isStudent = person.role === 'murid';
         const profile = isStudent ? profiles?.[person.id] : undefined;
@@ -88,14 +89,14 @@ export function PeopleDirectory({ people, role, profiles, ...actions }: Director
             <Avatar p={person}/>
             <div className="directory-card-name">
               <h2>{person.name}</h2>
-              {role === 'all' && <small>{isStudent ? 'Murid' : 'Guru'}</small>}
+              {role === 'all' && <small>{isStudent ? 'Murid' : person.employee_category==='staf' ? 'Staf' : 'Guru'}</small>}
               {!!person.demo && <small>Data contoh</small>}
             </div>
             <PersonStatus person={person}/>
           </div>
           <dl className="directory-card-fields">
             <div><dt>{isStudent ? 'NIS Lokal' : 'NIP'}</dt><dd className="mono">{person.number}</dd></div>
-            <div><dt>{isStudent ? 'Kelas' : 'Bagian'}</dt><dd>{group}</dd></div>
+            <div><dt>{isStudent ? 'Kelas' : 'Bagian'}</dt><dd>{group}</dd></div>{!isStudent&&<div><dt>Kategori</dt><dd>{person.employee_category==='staf'?'Staf nonpengajar':'Guru'}</dd></div>}
           </dl>
           {profile && <details className="directory-profile">
             <summary><span className="show-profile">Lihat biodata</span><span className="hide-profile">Tutup biodata</span><ChevronDown size={16} aria-hidden="true"/></summary>
@@ -117,7 +118,7 @@ export function PeopleDirectory({ people, role, profiles, ...actions }: Director
   const headings = showProfiles
     ? ['NIS Lokal', 'NISN', 'Nama Siswa', 'Jenis Kelamin', 'Kelas', 'Kelas Paralel', 'Tempat/Tanggal Lahir', 'NIK Siswa', 'Alamat Rumah']
     : role === 'guru'
-      ? ['Nama Guru', 'NIP', 'Bagian']
+      ? ['Nama Guru / Staf', 'NIP', 'Bagian', 'Kategori']
       : ['Nama lengkap', 'Nomor induk', 'Jenis', 'Kelas / bagian'];
   const tableLabel = showProfiles ? 'Tabel biodata murid' : role === 'guru' ? 'Tabel guru' : 'Tabel murid dan guru';
   return <div className="table-scroll directory-table-scroll" tabIndex={0} role="region" aria-label={tableLabel}>
@@ -137,8 +138,8 @@ export function PeopleDirectory({ people, role, profiles, ...actions }: Director
             <td className="directory-birth">{birthLabel(profile) || '—'}</td><td className="mono">{profile?.nik || '—'}</td>
             <td className="directory-address">{profile?.home_address || '—'}</td>
           </> : <>
-            {name}{number}{role === 'all' && <td>{person.role === 'guru' ? 'Guru' : 'Murid'}</td>}
-            <td className="directory-group">{person.group_name}</td>
+            {name}{number}{role === 'all' && <td>{person.role === 'guru' ? (person.employee_category==='staf'?'Staf':'Guru') : 'Murid'}</td>}
+            <td className="directory-group">{person.group_name}</td>{role==='guru'&&<td>{person.employee_category==='staf'?'Staf nonpengajar':'Guru'}</td>}
           </>}
           <td><PersonStatus person={person}/></td>
           <td><PersonActions person={person} canEdit={person.role !== 'murid' || !!profile} {...actions}/></td>
@@ -163,7 +164,7 @@ export function PersonForm({ person, profile, busy, onClose, onSave }: {
     const fields = new FormData(event.currentTarget);
     const value = (name: string) => String(fields.get(name) ?? '');
     const action: PersonAction = {
-      action: 'person', id: person.id, role, name: value('name'), number: value('number'), group: value('group'),
+      action: 'person', id: person.id, role, name: value('name'), number: value('number'), group: value('group'), employee_category: value('employee_category') || 'guru',
     };
     if (isStudent) {
       action.student = {
@@ -179,8 +180,9 @@ export function PersonForm({ person, profile, busy, onClose, onSave }: {
         <div><h2>{person.id ? 'Edit data' : 'Tambah warga sekolah'}</h2><p>QR unik dibuat saat data pertama kali disimpan.</p></div>
         <button type="button" className="icon-btn" aria-label="Tutup formulir" onClick={onClose}><X size={20}/></button>
       </div>
-      <label>Jenis<select name="role" value={role} onChange={event => setRole(event.target.value)}><option value="murid">Murid</option><option value="guru">Guru</option></select></label>
-      <label>{isStudent ? 'Nama Siswa' : 'Nama Guru'}<input name="name" defaultValue={person.name} placeholder="Contoh: Alya Putri" maxLength={100} required/></label>
+      <label>Jenis<select name="role" value={role} onChange={event => setRole(event.target.value)}><option value="murid">Murid</option><option value="guru">Guru & Staf</option></select></label>
+      {!isStudent && <label>Kategori<select name="employee_category" defaultValue={person.employee_category || 'guru'}><option value="guru">Guru</option><option value="staf">Staf nonpengajar</option></select></label>}
+      <label>{isStudent ? 'Nama Siswa' : 'Nama Guru / Staf'}<input name="name" defaultValue={person.name} placeholder="Contoh: Alya Putri" maxLength={100} required/></label>
       <label>{isStudent ? 'NIS Lokal' : 'NIP'}<input name="number" defaultValue={person.number} placeholder="Nomor unik setiap orang" maxLength={40} required/></label>
       <label>{isStudent ? 'Kelas' : 'Bagian'}<input name="group" defaultValue={person.group_name} placeholder={isStudent ? 'Contoh: 9' : 'Contoh: Guru Matematika'} maxLength={60} required/></label>
       {isStudent && <div className="student-form-fields">

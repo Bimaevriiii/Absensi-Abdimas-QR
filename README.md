@@ -44,3 +44,15 @@ Vite menyediakan runtime config untuk dev/preview. Image produksi menggunakan sc
 Uji login, refresh halaman, logout, direktori desktop/ponsel, unduh template, preview dan simpan Excel, scan QR, rekap, manifest, serta service worker. Validasi HTTP dan HTTPS lintas origin dijalankan dari browser. Ponsel untuk pemindaian kamera dan instalasi PWA membutuhkan domain HTTPS yang dapat dijangkau perangkat.
 
 Image Nginx menggunakan port 8080 dan script startup menulis runtime config ke direktori sementara. [Dokumentasi image Nginx unprivileged](https://github.com/nginx/docker-nginx-unprivileged/blob/main/README.md)
+
+## Revisi staging Desember 2026
+
+Login memakai username dan kata sandi. Tombol mata menampilkan atau menyembunyikan input kata sandi pada login dan formulir akun Super Admin. Label peran adalah Operator untuk penjaga gerbang, Admin untuk operator administrasi, dan Super Admin untuk pengelola.
+
+Pada Kartu QR, atur filter peserta, kelas/bagian, paralel atau kategori staf, lalu pilih **Unduh semua kartu PDF**. Satu berkas memuat enam kartu per halaman A4. Peserta aktif sesuai filter menjadi isi ekspor.
+
+Pengaturan menyediakan jadwal Senin–Minggu untuk murid, guru, dan staf. Super Admin memilih hari aktif/libur serta jam masuk dan pulang. Tabel Guru & Staf menyediakan kategori Guru dan Staf nonpengajar.
+
+Pada Rekap absensi, bagian **Rekap per kelas** menampilkan matriks tanggal, status, dan total per murid. Pilih kelas, paralel, dan periode maksimal 366 hari, lalu **Unduh Excel kelas**. Daftar harian dan ekspor CSV juga tersedia.
+
+Deploy backend revisi sebelum frontend. Pertahankan `API_ORIGIN` resource FE menuju API staging dan `FRONTEND_ORIGIN` API menuju domain FE staging. Compose Path staging adalah `compose.yaml`.

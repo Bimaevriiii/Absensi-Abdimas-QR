@@ -118,7 +118,7 @@ export default function AttendanceManagement({ people, records, settings, today,
   }
 
   return <section className="panel manual-panel report-management">
-    <div className="section-head"><div><h2>Catatan manual dan koreksi</h2><p>Izin, sakit, dan alpa diinput petugas. Koreksi catatan dilakukan pengelola dengan alasan.</p></div><ClipboardCheck size={22}/></div>
+    <div className="section-head"><div><h2>Catatan manual dan koreksi</h2><p>Izin, sakit, dan alpa diinput petugas. Koreksi catatan dilakukan Super Admin dengan alasan.</p></div><ClipboardCheck size={22}/></div>
     <div ref={banner}>
       {error && <p className="account-error" role="alert">{error}</p>}
       {message && <p className="account-success" role="status">{message}</p>}

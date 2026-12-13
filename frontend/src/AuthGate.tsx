@@ -1,16 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, LockKeyhole, QrCode, ShieldCheck } from 'lucide-react';
 import Dashboard from './Dashboard';
+import PasswordInput from './PasswordInput';
 import { apiJSON, idValidity } from './api';
 
-export type Account = { id: string; email: string; name: string; role: 'pengelola' | 'operator' | 'petugas' };
+export type Account = { id: string; username: string; name: string; role: 'pengelola' | 'operator' | 'petugas' };
 
 export default function AuthGate() {
   const [user, setUser] = useState<Account | null>(null);
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export default function AuthGate() {
       const body = await apiJSON('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ username, password }),
       }, 'Gagal masuk.');
       setPassword('');
       setUser(body.user as Account);
@@ -71,11 +72,11 @@ export default function AuthGate() {
     <h1>Selamat datang kembali.</h1>
     <p>Masuk untuk mengelola dan mencatat kehadiran murid serta guru.</p>
     <form onSubmit={login} {...idValidity}>
-      <label>Email akun<input autoComplete="username" type="email" value={email} onChange={event => setEmail(event.target.value)} required /></label>
-      <label>Kata sandi<input autoComplete="current-password" type="password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
+      <label>Username akun<input autoComplete="username" type="text" autoCapitalize="none" spellCheck={false} maxLength={64} value={username} onChange={event => setUsername(event.target.value)} required /></label>
+      <label>Kata sandi<PasswordInput autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
       {error && <div className="auth-error" role="alert">{error}</div>}
       <button className="btn full" disabled={busy}><LockKeyhole size={17}/>{busy ? 'Memeriksa…' : 'Masuk ke Hadir'}<ArrowRight size={17}/></button>
     </form>
-    <small>Gunakan akun yang diberikan pengelola sekolah.</small>
+    <small>Gunakan akun yang diberikan Super Admin sekolah.</small>
   </div></div>;
 }
