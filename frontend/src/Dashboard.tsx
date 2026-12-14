@@ -24,6 +24,7 @@ export default function Dashboard({user,logout,logoutBusy,authError}:{user:Accou
  const [profiles, setProfiles] = useState<StudentProfiles | null>(null);
  const [profileError, setProfileError] = useState('');
  const [profileRevision, setProfileRevision] = useState(0);
+ const [reportRevision,setReportRevision] = useState(0);
  useEffect(() => {
    if (!['people', 'reports'].includes(page) || user.role === 'petugas') return;
    const controller = new AbortController();
@@ -40,8 +41,8 @@ export default function Dashboard({user,logout,logoutBusy,authError}:{user:Accou
      });
    return () => controller.abort();
  }, [page, user.role, profileRevision]);
- const cutoff=(()=>{if(!data.today)return '';const d=new Date(data.today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-119);return d.toISOString().slice(0,10)})();
- const qs=page==='reports'&&reportFrom&&reportTo&&cutoff&&reportFrom<cutoff?`?from=${reportFrom}&to=${reportTo}`:'';
+
+ const qs=page==='reports'&&reportFrom&&reportTo?`?from=${reportFrom}&to=${reportTo}`:'';
  const note=(msg:string,type:'error'|'success'='success')=>setToast({type,msg});
  const load=useCallback(async()=>{try{const d:any=await apiJSON('/api/hadir'+qs,undefined,'Data gagal dimuat.');setData(d);setError('');setReportFrom(x=>x||d.today);setReportTo(x=>x||d.today)}catch(e:any){setError(e.message||'Data gagal dimuat.')}finally{setLoading(false)}},[qs]);
  useEffect(()=>{load();const t=setInterval(()=>{if(!document.hidden)load()},20000),c=setInterval(()=>setClock(new Date()),1000),v=()=>{if(!document.hidden)load()};document.addEventListener('visibilitychange',v);return()=>{clearInterval(t);clearInterval(c);document.removeEventListener('visibilitychange',v)}},[load]);
@@ -132,9 +133,9 @@ export default function Dashboard({user,logout,logoutBusy,authError}:{user:Accou
  {page==='settings'&&<div className="settings-grid"><form className="panel settings-form" {...idValidity} onSubmit={async e=>{e.preventDefault();if(user.role==='pengelola'){const problem=validateWeeklySchedule(settings.weekly);if(problem){note(problem,'error');return}await post({action:'settings',...settings})}}}><div className="section-head"><div><h2>Identitas & jam sekolah</h2><p>Jam keterlambatan mengikuti zona waktu sekolah.</p></div><School size={23}/></div><label>Nama sekolah<input value={settings.school} disabled={user.role!=='pengelola'} maxLength={100} onChange={e=>setSettings({...settings,school:e.target.value})} required/></label><WeeklySchedule week={settings.weekly} disabled={user.role!=='pengelola'} onChange={weekly=>setSettings({...settings,weekly})}/>
  <label>Zona waktu<select value={settings.timezone} disabled={user.role!=='pengelola'} onChange={e=>setSettings({...settings,timezone:e.target.value})}><option value="Asia/Jakarta">WIB — Jakarta</option><option value="Asia/Makassar">WITA — Makassar</option><option value="Asia/Jayapura">WIT — Jayapura</option></select></label><p className="field-note">{user.role==='operator'&&'Hanya Super Admin yang dapat mengubah pengaturan. '}Atur hari aktif dan jam tiap kategori. Jadwal tersimpan berlaku mulai hari ini. Jam pulang menjadi acuan informasi jadwal.</p><button className="btn" disabled={busy||user.role!=='pengelola'}><Check size={17}/>Simpan pengaturan</button></form><aside><section className="panel demo-panel"><h2>Jelajahi dengan data contoh</h2><p>Tambahkan 12 murid dan 3 guru fiktif untuk mencoba kartu dan pemindai. Tidak ada kehadiran otomatis yang dibuat.</p><button className="btn secondary full" disabled={busy} onClick={()=>post({action:'demo'})}><Plus size={16}/>Tambahkan data contoh</button>{data.people.some(p=>p.demo)&&<button className="text-btn danger full" disabled={busy} onClick={()=>{if(confirm('Hapus semua data contoh beserta absensi contohnya? Data asli tidak dihapus.'))post({action:'clearDemo'})}}>Hapus data contoh</button>}</section><div className="tip"><ShieldCheck size={20}/><div><strong>Kartu adalah identitas</strong><p>QR bersifat tetap dan bisa disalin. Petugas perlu memeriksa pemegang kartu. QR sendiri tidak membuktikan kehadiran fisik.</p></div></div></aside></div>}
  {page==='scan'&&user.role==='petugas'&&<GateManualStatus today={data.today} onSaved={load}/>}
- {page==='reports'&&<ClassReport people={data.people} today={data.today} from={reportFrom} to={reportTo} onPeriodChange={(from,to)=>{setReportFrom(from);setReportTo(to)}} revision={JSON.stringify(data.attendance)}/> }
+ {page==='reports'&&<ClassReport people={data.people} profiles={profiles} today={data.today} onPeriodChange={(from,to)=>{setReportFrom(from);setReportTo(to)}} revision={JSON.stringify([data.attendance,reportRevision])}/> }
  {page==='reports'&&profileError&&<p className="account-error" role="alert">{profileError}<button onClick={()=>setProfileRevision(n=>n+1)}>Muat ulang biodata</button></p>}
- {page==='reports'&&<AttendanceManagement people={data.people} profiles={profiles} records={data.attendance} settings={data.settings} today={data.today} role={user.role} from={reportFrom} to={reportTo} onSaved={load}/>}
+ {page==='reports'&&<AttendanceManagement people={data.people} profiles={profiles} records={data.attendance} settings={data.settings} today={data.today} role={user.role} from={reportFrom} to={reportTo} onSaved={async()=>{await load();setReportRevision(n=>n+1)}}/>}
  </>}
  {user.role==='pengelola'&&page==='settings'&&<UserManagement currentUserId={user.id}/>}
  <footer><span>hadir<span className="brand-dot">.</span><small>Setiap kehadiran berarti.</small></span><small>Absensi sekolah · Murid, guru & staf</small></footer></main></div>

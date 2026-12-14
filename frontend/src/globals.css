@@ -264,3 +264,50 @@ main.scan-main{max-width:none;padding:20px 24px 0}
 .weekly-schedule .schedule-active{flex-direction:row;justify-content:flex-start;min-height:44px;margin:0}
 .selected-person{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:#eaf2e4;padding:12px;border-radius:7px}
 @media(max-width:650px){.settings-form>.weekly-schedule{margin-inline:15px}.weekly-schedule .schedule-hours{grid-template-columns:1fr 1fr}.weekly-schedule .schedule-active{grid-column:1/-1}}
+
+.report-tabs{display:flex;gap:6px;padding:0 20px 20px;border-bottom:1px solid var(--line)}
+.report-tabs button{border:1px solid var(--line);border-radius:8px;background:white;padding:11px 20px;color:var(--dark);min-height:44px}
+.report-tabs button[aria-selected=true]{background:var(--green);color:white;border-color:var(--green)}
+.class-report .report-tools{padding-top:20px;align-items:end}
+.range-control{display:grid;gap:8px;font-size:12px;color:#526b5c}
+.report-person-picker{padding:0 20px 20px;max-width:700px}
+.person-report-heading{padding:0 20px 20px}
+.person-report-heading h3{font-size:17px;margin-bottom:6px}
+.person-report-heading p{font-size:12px;color:#526b5c}
+.report-totals{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.report-totals>span{background:#f2f6ef;padding:8px 10px;border-radius:6px;font-size:12px}
+.report-totals strong{margin-left:6px}
+.range-dialog{width:430px}
+.range-selection{margin:12px 0;font-size:13px;line-height:1.6;color:#526b5c}
+.calendar-navigation{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:16px 0}
+.calendar-navigation label{flex:1}
+.attendance-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.calendar-weekday{text-align:center;font-size:11px;color:#526b5c;padding:8px 0}
+.attendance-calendar button{min-width:0;min-height:44px;border:1px solid #dce5df;border-radius:7px;background:white;color:var(--dark);font-size:14px;display:grid;place-content:center;gap:4px}
+.attendance-calendar button[aria-pressed=true]{outline:2px solid #194c3c;outline-offset:1px}
+.attendance-calendar button.in-range{background:#e1efdf}
+.attendance-calendar button:disabled{color:#9da99e;background:#f7f9f5;opacity:.65}
+.report-drawer-backdrop{position:fixed;inset:0;background:#102a245c;z-index:100;display:flex;justify-content:flex-end}
+.report-drawer{width:510px;max-width:100%;height:100dvh;overflow:auto;overscroll-behavior:contain;background:white;padding:24px;box-shadow:-10px 0 40px #102a2420}
+.report-drawer .modal-head{align-items:start;margin-bottom:20px}
+.report-drawer h3{font-size:16px;margin:16px 0}
+.report-drawer .modal-head p{font-size:12px;color:#526b5c;margin-top:8px}
+.report-drawer .attendance-calendar button{min-height:58px}
+.attendance-calendar small{font-size:10px;font-weight:600}
+.calendar-legend{display:flex;flex-wrap:wrap;gap:10px 14px;padding:18px 0;list-style:none;font-size:11px}
+.calendar-legend li{display:flex;align-items:center;gap:6px}
+.status-key{padding:4px;border-radius:4px;font-weight:600;min-width:20px;text-align:center}
+.attendance-status{display:inline-block;padding:6px 9px;border-radius:6px;font-size:12px;white-space:nowrap}
+.present{background:#e5f3e6!important;color:#245b35!important}
+.late{background:#fff0cc!important;color:#815900!important}
+.excused{background:#e5eefc!important;color:#27538c!important}
+.sick{background:#f1e7fa!important;color:#69408c!important}
+.absent{background:#fbe5e1!important;color:#983b2a!important}
+.unrecorded{background:#f1f3ef!important;color:#5a685b!important}
+.holiday{background:#e9eef0!important;color:#52676e!important}
+.calendar-day-detail{border-top:1px solid var(--line);padding-top:8px}
+.calendar-day-detail dl{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+.calendar-day-detail dt{font-size:12px;color:#526b5c}
+.calendar-day-detail dd{font-size:18px;margin-top:7px;color:var(--dark)}
+.calendar-day-detail>p{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+@media(max-width:650px){.report-tabs{padding:0 15px 15px}.report-tabs button{flex:1;padding:11px 8px}.report-person-picker{padding:0 15px 18px}.range-control{width:100%}.range-control>.btn{width:100%}.report-drawer{width:100%;padding:18px}.report-drawer .attendance-calendar button{min-height:52px}.person-report-heading{padding:0 15px 18px}.class-report .report-tools{padding-top:18px}}

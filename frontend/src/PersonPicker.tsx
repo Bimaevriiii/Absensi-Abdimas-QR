@@ -6,8 +6,8 @@ import Pagination, { usePagination } from './Pagination';
 export default function PersonPicker({ people, profiles, value, onChange, label, disabled = false }: {
   people: Person[]; profiles: StudentProfiles | null; value: string; onChange: (id: string) => void; label: string; disabled?: boolean;
 }) {
-  const [kind, setKind] = useState('murid');
-  const [grade, setGrade] = useState('');
+  const [kind, setKind] = useState(people.find(person => person.id === value)?.role || 'murid');
+  const [grade, setGrade] = useState(people.find(person => person.id === value && person.role === 'murid')?.group_name || '');
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
   const candidates = people.filter(person => person.role === kind && (kind !== 'murid' || person.group_name === grade) && `${person.name} ${person.number} ${profiles?.[person.id]?.nisn || ''}`.toLowerCase().includes(query));

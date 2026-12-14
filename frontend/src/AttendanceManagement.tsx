@@ -50,6 +50,9 @@ export default function AttendanceManagement({ people, profiles, records, settin
   const auditPaging = usePagination(audit, selectedID);
   const personName = (id: string) => people.find(person => person.id === id)?.name || 'Peserta tidak tersedia';
 
+  useEffect(() => {
+    if (to) { setDay(to); setManualArrived(`${to}T07:00`); setManualDeparted(''); }
+  }, [from, to]);
   useEffect(() => { if (correctionDay < from || correctionDay > to) setCorrectionDay(to); }, [from, to, correctionDay]);
 
   useEffect(() => {
@@ -136,7 +139,7 @@ export default function AttendanceManagement({ people, profiles, records, settin
       <form className="management-form" onSubmit={addManual} {...idValidity}>
         <h3>Tambah catatan manual</h3>
         <PersonPicker people={people.filter(person => person.active)} profiles={profiles} value={personID} onChange={setPersonID} label="Peserta catatan manual" disabled={busy}/>
-        <div className="form-two"><label>Tanggal sekolah<input type="date" min="2000-01-01" max={today} value={day} onChange={event => { const nextDay = event.target.value; setDay(nextDay); setManualArrived(`${nextDay}T07:00`); setManualDeparted(''); }} required /></label><label>Status<select value={manualStatus} onChange={event => setManualStatus(event.target.value)}><option>Izin</option><option>Sakit</option><option>Alpa</option>{admin && <option value="Hadir">Hadir terlewat</option>}</select></label></div>
+        <div className="form-two"><label>Tanggal sekolah<input type="date" min={from || "2000-01-01"} max={to || today} value={day} onChange={event => { const nextDay = event.target.value; setDay(nextDay); setManualArrived(`${nextDay}T07:00`); setManualDeparted(''); }} required /></label><label>Status<select value={manualStatus} onChange={event => setManualStatus(event.target.value)}><option>Izin</option><option>Sakit</option><option>Alpa</option>{admin && <option value="Hadir">Hadir terlewat</option>}</select></label></div>
         {manualStatus === 'Hadir' && <div className="form-two"><label>Masuk ({settings.timezone})<input type="datetime-local" value={manualArrived} onChange={event => setManualArrived(event.target.value)} required /></label><label>Pulang ({settings.timezone})<input type="datetime-local" value={manualDeparted} onChange={event => setManualDeparted(event.target.value)} /></label></div>}
         <label>Alasan pencatatan<textarea value={manualReason} onChange={event => setManualReason(event.target.value)} minLength={5} maxLength={500} required placeholder="Contoh: Surat izin diterima" /></label>
         <label>Keterangan catatan (opsional)<textarea value={manualNote} onChange={event => setManualNote(event.target.value)} maxLength={500} placeholder="Ditampilkan pada rekap" /></label>

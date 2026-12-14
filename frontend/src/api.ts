@@ -36,18 +36,29 @@ export const idValidity = {
   onInputCapture: (event: FormEvent<HTMLFormElement>) => (event.target as HTMLInputElement).setCustomValidity(''),
 };
 
-// Modal a11y: Escape closes, focus moves in on open and returns on close. ponytail: no Tab trap.
-export function useDialog<T extends HTMLElement>(open: boolean, onClose: () => void) {
+// Move focus into dialogs and restore it on close. Report dialogs can also trap focus and lock scrolling.
+export function useDialog<T extends HTMLElement>(open: boolean, onClose: () => void, trapFocus = false) {
   const ref = useRef<T>(null);
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    if (trapFocus) document.body.style.overflow = 'hidden';
     ref.current?.querySelector<HTMLElement>('input,select,textarea,button')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close.current();
+      if (trapFocus && e.key === 'Tab') {
+        const elements = ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"]');
+        if (!elements?.length) return;
+        const first = elements[0], last = elements[elements.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
     document.addEventListener('keydown', key);
-    return () => { document.removeEventListener('keydown', key); before?.focus?.(); };
-  }, [open]);
+    return () => { document.removeEventListener('keydown', key); if (trapFocus) document.body.style.overflow = overflow; before?.focus?.(); };
+  }, [open, trapFocus]);
   return ref;
 }

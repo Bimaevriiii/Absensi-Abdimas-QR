@@ -53,7 +53,7 @@ Pada Kartu QR, atur filter peserta, kelas/bagian, paralel atau kategori staf, la
 
 Pengaturan menyediakan jadwal Senin–Minggu untuk murid, guru, dan staf. Super Admin memilih hari aktif/libur serta jam masuk dan pulang. Tabel Guru & Staf menyediakan kategori Guru dan Staf nonpengajar.
 
-Rekap absensi memakai satu tabel. Pilih Murid beserta kelas/paralel atau Guru & Staf beserta kategori/bagian, lalu periode maksimal 366 hari. **Excel rekap** dan **CSV detail** mengunduh seluruh peserta sesuai filter. Tabel menampilkan 20 peserta per halaman.
+Rekap absensi menyediakan tab **Harian**, **Per Orang**, dan **Bulanan**. Harian menampilkan jam masuk, jam pulang, status, keterlambatan, serta keterangan untuk tanggal dan kelas/bagian yang dipilih. Per Orang memakai pencarian peserta dan satu tombol **Rentang tanggal**. Bulanan menampilkan total kehadiran per peserta. Pilih **Lihat detail** untuk membuka kalender, lalu pilih tanggal untuk melihat jam dan keterangannya. **Excel rekap** dan **CSV detail** mencakup seluruh hasil filter lintas halaman.
 
 Deploy backend revisi sebelum frontend. Pertahankan `API_ORIGIN` resource FE menuju API staging dan `FRONTEND_ORIGIN` API menuju domain FE staging. Compose Path staging adalah `compose.yaml`.
 
@@ -67,3 +67,14 @@ Catatan manual dan koreksi memakai pencarian peserta. Pilih kategori, lalu kelas
 Tabel direktori, rekap, dan akun memakai 20 baris per halaman. Kartu QR, hasil pencarian peserta, riwayat perubahan, dan daftar masalah impor juga memakai pagination. Unduh semua kartu PDF tetap mencakup seluruh hasil filter aktif.
 
 Pada Pengaturan, pilih hari Senin–Minggu untuk mengedit jam Murid, Guru, dan Staf. Perubahan pada beberapa hari disimpan bersama melalui **Simpan pengaturan**. Penanda pada hari membantu menemukan jam yang perlu diperbaiki.
+
+
+## Menggunakan rekap
+
+Pada Harian, pilih kelas dan paralel untuk murid, atau kategori dan bagian untuk guru/staf. Tanggal awal adalah hari ini menurut zona waktu sekolah. Tombol **Riwayat** membuka rekap orang tersebut. Peserta yang sudah masuk dan belum mencatat pulang menampilkan **Belum pulang**.
+
+Pada Per Orang, cari peserta berdasarkan kelas dan nama/NISN/NIS Lokal, atau nama/NIP untuk pegawai. Pilih **Rentang tanggal**, ketuk tanggal awal dan akhir, lalu **Terapkan**. Satu tanggal juga dapat dipilih. **Batal** atau Escape mempertahankan rentang sebelumnya. Batas periode 366 hari dan tanggal terakhir adalah hari ini. Riwayat menampilkan 20 tanggal per halaman, terbaru di atas.
+
+Pada Bulanan, pilih bulan dan filter peserta. Total **Hadir** mencakup Tepat waktu serta Terlambat. Alpa berasal dari catatan petugas. Hari aktif tanpa catatan dihitung **Belum absen**. Libur mengikuti jadwal kategori pada tanggal tersebut. Perhitungan bulan berjalan berhenti di hari ini. Panel kalender terbuka di samping pada desktop dan memenuhi layar pada ponsel. Tanggal mendatang dinonaktifkan. Tutup panel untuk kembali ke halaman daftar yang sama.
+
+Excel Harian dan Per Orang memuat detail jam, sedangkan Excel Bulanan memuat ringkasan per peserta. CSV selalu memuat rincian harian. Semua ekspor mencakup seluruh hasil filter. Periode aktif juga menjadi periode formulir catatan manual/koreksi. Simpan koreksi untuk memperbarui rekap dan kalender.
