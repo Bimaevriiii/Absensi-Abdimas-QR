@@ -110,3 +110,20 @@ Endpoint Excel tersedia bagi Admin dan Super Admin.
 - `POST /api/employees/import?mode=preview|commit` menerima body biner XLSX dengan Content-Type Excel. Batas unggahan 1 MiB dan 5.000 baris. NIP harus berupa sel teks, kategori berisi `guru` atau `staf`. Preview menunjukkan baris baru, dilewati, dan bermasalah. Commit memvalidasi ulang dalam transaksi dan menyimpan seluruh baris valid bersama. Nomor yang sudah terdaftar sebagai pegawai dilewati. Konflik dengan NIS Lokal murid atau masalah validasi menggagalkan penyimpanan file.
 
 Pembaruan ini memakai struktur database yang sudah tersedia. Terapkan resource `staging-be` kemudian `staging-fe`, dengan Compose Path `compose.yaml` dan konfigurasi domain BE/FE sesuai bagian Dokploy di atas.
+
+
+## Rekap Harian, Per Orang, dan Bulanan
+
+Endpoint `GET /api/reports/class` mendukung mode berikut bagi Admin dan Super Admin.
+
+| Mode | Parameter | Hasil |
+| --- | --- | --- |
+| `daily` | `from` dan `to` berisi tanggal yang sama, beserta filter peserta | Satu baris per peserta dengan `entries` berisi rincian presensi hari tersebut |
+| `person` | `person_id`, `kind`, `from`, `to` | Satu peserta dengan riwayat tanggal terbaru di atas. Filter kelas/bagian diabaikan karena identitas dipilih lewat ID. `kind` mengikuti role peserta. |
+| `monthly` | `month=YYYY-MM`, beserta filter peserta | Total status per peserta untuk bulan terpilih. Bulan berjalan berakhir di tanggal sekolah hari ini. |
+
+`kind=murid` memakai `class` dan `parallel`, sedangkan `kind=guru` memakai opsional `employee_category` serta `group`. Jam pada `entries` berupa timestamp ISO, dengan `timezone` sekolah pada respons. Detail memuat ID catatan jika tersedia, tanggal, status, masuk/pulang nullable, menit terlambat, keterangan, dan sumber. Rekap menyertakan hari tanpa catatan menggunakan status Belum absen atau Libur sesuai riwayat jadwal. `totals.Hadir` adalah Tepat waktu ditambah Terlambat. Alpa, Izin, dan Sakit mengikuti catatan yang tersimpan.
+
+`page` memakai 20 peserta pada Harian/Bulanan atau 20 tanggal pada Per Orang. `total` mengikuti satuan pagination tersebut. Ringkasan total Per Orang selalu dihitung untuk seluruh rentang. Semua ekspor mengabaikan pembatasan halaman. `format=xlsx` mengikuti bentuk tab, sedangkan `format=csv` memuat rincian setiap peserta per tanggal. Bulan mendatang ditolak. Rentang Per Orang maksimal 366 hari sampai hari ini. Permintaan tanpa `mode` mempertahankan bentuk rekap sebelumnya.
+
+Kalender bulanan mengambil detail hanya saat peserta dibuka, menggunakan `mode=person` dan tanggal awal/akhir bulan tanpa parameter halaman. Pengelompokan peserta menggunakan kelas/bagian terkini pada direktori. Perubahan ini memakai struktur database yang tersedia. Deploy backend sebelum frontend.
